@@ -235,7 +235,9 @@ function applyAuthUI() {
   const label = $("auth-toggle-label");
   const btn = $("auth-toggle-btn");
   if (label && btn) {
-    label.textContent = loggedIn ? "Logout" : "Owner Login";
+    label.innerHTML = loggedIn
+      ? "Logout"
+      : `<span class="auth-prefix-desktop">Owner </span>Login`;
     btn.setAttribute("aria-label", loggedIn ? "Logout" : "Owner Login");
     btn.classList.toggle("!border-emerald-400/45", loggedIn);
     btn.classList.toggle("text-emerald-700", loggedIn);

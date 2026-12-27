@@ -38,15 +38,15 @@
   </div>
 
   <!-- Main Shell -->
-  <div class="relative min-h-screen flex flex-col no-print">
+  <div class="relative min-h-screen flex flex-col max-w-full overflow-x-hidden no-print">
     <!-- Top Floating Glass Navbar -->
     <header class="sticky top-0 z-40 px-3 sm:px-6 pt-3 sm:pt-4 no-print">
-      <div class="max-w-7xl mx-auto glass-nav px-4 sm:px-5 py-3">
-        <div class="flex items-center justify-between gap-3">
+      <div class="max-w-7xl mx-auto glass-nav px-3 sm:px-5 py-3">
+        <div class="flex items-center justify-between gap-2 sm:gap-3 min-w-0">
           <!-- Brand -->
           <button
             type="button"
-            class="flex items-center gap-3 text-left shrink-0 group"
+            class="nav-brand-wrap flex items-center gap-3 text-left shrink-0 group"
             onclick="switchTab('storefront')"
           >
             <div class="brand-logo-wrap brand-logo-nav group-hover:scale-105 transition-transform">
@@ -56,9 +56,9 @@
                 class="w-full h-full object-contain block"
               />
             </div>
-            <div class="leading-tight">
-              <div class="font-display font-extrabold tracking-tight text-base sm:text-lg">
-                LENSCARE <span class="text-sky-500 dark:text-cyan-400">OPTICAL</span>
+            <div class="leading-tight min-w-0">
+              <div class="nav-brand-title font-display font-extrabold tracking-tight text-base sm:text-lg">
+                LENSCARE <span class="nav-brand-opt text-sky-500 dark:text-cyan-400">OPTICAL</span>
               </div>
               <div class="text-[11px] text-muted hidden sm:block">Ahilyanagar • Vision Studio</div>
             </div>
@@ -89,7 +89,7 @@
           </nav>
 
           <!-- Right Controls -->
-          <div class="flex items-center gap-2 shrink-0">
+          <div class="nav-right-controls flex items-center gap-2 shrink-0">
             <!-- API Status Pill -->
             <div
               id="api-status-pill"
@@ -122,7 +122,7 @@
               aria-label="Owner Login"
             >
               <svg id="auth-lock-icon" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-              <span id="auth-toggle-label">Owner Login</span>
+              <span id="auth-toggle-label"><span class="auth-prefix-desktop">Owner </span>Login</span>
             </button>
 
             <!-- Light/Dark Toggle -->
@@ -413,7 +413,7 @@
                   <input type="text" id="rx-pd" class="glass-input glass-input-sm !w-24 tabular-nums" placeholder="62" />
                 </div>
               </div>
-              <div class="overflow-x-auto">
+              <div class="table-scroll">
                 <table class="w-full min-w-[460px] text-sm border-separate border-spacing-y-2">
                   <thead>
                     <tr class="text-xs uppercase tracking-wider text-muted">
@@ -486,7 +486,7 @@
               </div>
 
               <!-- Items Table -->
-              <div class="overflow-x-auto pt-2">
+              <div class="table-scroll pt-2">
                 <table class="glass-table min-w-[460px]">
                   <thead>
                     <tr>
@@ -594,12 +594,12 @@
            TAB 3: RX RECORDS & BILLS
            ================================================================ -->
       <section id="view-bills" class="view-section space-y-6">
-        <div class="flex flex-wrap items-end justify-between gap-3">
-          <div>
+        <div class="flex flex-wrap items-end justify-between gap-3 min-w-0">
+          <div class="min-w-0 max-w-full">
             <h2 class="font-display font-bold text-2xl sm:text-3xl tracking-tight">Rx Records &amp; Bills</h2>
             <p class="text-sm text-secondary">Search invoices by customer name, phone, or invoice number and view saved prescriptions.</p>
           </div>
-          <div class="flex gap-2">
+          <div class="flex flex-wrap gap-2">
             <button type="button" class="filter-pill active" id="subtab-bills-btn">Bills &amp; Rx</button>
             <button type="button" class="filter-pill" id="subtab-orders-btn">Storefront Orders</button>
           </div>
@@ -642,7 +642,7 @@
           </div>
 
           <div class="glass-card overflow-hidden">
-            <div class="overflow-x-auto">
+            <div class="table-scroll">
               <table class="glass-table min-w-[760px]">
                 <thead>
                   <tr>
@@ -664,7 +664,7 @@
         <!-- Storefront Orders Panel -->
         <div id="panel-orders" class="hidden space-y-4">
           <div class="glass-card overflow-hidden">
-            <div class="overflow-x-auto">
+            <div class="table-scroll">
               <table class="glass-table min-w-[680px]">
                 <thead>
                   <tr>
@@ -727,7 +727,7 @@
         </div>
 
         <div class="glass-card overflow-hidden">
-          <div class="overflow-x-auto">
+          <div class="table-scroll">
             <table class="glass-table min-w-[700px]">
               <thead>
                 <tr>
