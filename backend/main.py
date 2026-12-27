@@ -157,11 +157,32 @@ def _ensure_settings_starting_price_column() -> None:
             conn.execute(text("UPDATE settings SET starting_price = 1599.0 WHERE starting_price IS NULL"))
 
 
+def _ensure_order_delivery_columns() -> None:
+    """Safely migrate existing orders table (SQLite & PostgreSQL) with delivery columns."""
+    insp = inspect(engine)
+    if "orders" not in insp.get_table_names():
+        return
+    columns = {c["name"] for c in insp.get_columns("orders")}
+    additions = [
+        ("delivery_type", "VARCHAR(40) DEFAULT 'Store Pickup'"),
+        ("address_line", "TEXT"),
+        ("landmark", "VARCHAR(200)"),
+        ("city", "VARCHAR(100)"),
+        ("pincode", "VARCHAR(10)"),
+    ]
+    with engine.begin() as conn:
+        for col_name, col_type in additions:
+            if col_name not in columns:
+                conn.execute(text(f"ALTER TABLE orders ADD COLUMN {col_name} {col_type}"))
+        conn.execute(text("UPDATE orders SET delivery_type = 'Store Pickup' WHERE delivery_type IS NULL"))
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     Base.metadata.create_all(bind=engine)
     _ensure_product_images_column()
     _ensure_settings_starting_price_column()
+    _ensure_order_delivery_columns()
     db = SessionLocal()
     try:
         seed_database(db)
@@ -930,6 +951,7 @@ def _to_track_out(order: Order) -> OrderTrackOut:
         items=items,
         total_amount=order.total_amount,
         status=order.status,
+        delivery_type=order.delivery_type or "Store Pickup",
         created_at=order.created_at,
     )
 
@@ -996,7 +1018,38 @@ def list_orders(
     tags=["Orders"],
 )
 def create_order(payload: OrderCreate, db: Session = Depends(get_db)):
-    order = Order(**payload.model_dump())
+    data = payload.model_dump()
+    if data.get("delivery_type") == "Home Delivery":
+        addr = (data.get("address_line") or "").strip()
+        city = (data.get("city") or "").strip()
+        pin = re.sub(r"\D", "", data.get("pincode") or "")
+        if not addr:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Full delivery address is required for Home Delivery.",
+            )
+        if not city:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="City is required for Home Delivery.",
+            )
+        if len(pin) != 6:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Please enter a valid 6-digit Pincode for Home Delivery.",
+            )
+        data["address_line"] = addr
+        data["landmark"] = (data.get("landmark") or "").strip() or None
+        data["city"] = city
+        data["pincode"] = pin
+    else:
+        data["delivery_type"] = "Store Pickup"
+        data["address_line"] = None
+        data["landmark"] = None
+        data["city"] = None
+        data["pincode"] = None
+
+    order = Order(**data)
     db.add(order)
     db.commit()
     db.refresh(order)
@@ -1065,6 +1118,11 @@ async def send_order_whatsapp(
         total_amount=order.total_amount,
         status=order.status,
         google_review_link=google_review_link,
+        delivery_type=order.delivery_type or "Store Pickup",
+        address_line=order.address_line,
+        landmark=order.landmark,
+        city=order.city,
+        pincode=order.pincode,
     )
 
     try:

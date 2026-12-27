@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 BillStatus = Literal["Paid", "Partial", "Ready for Pickup"]
 OrderStatus = Literal["Pending", "Shipped", "Completed"]
+DeliveryType = Literal["Home Delivery", "Store Pickup"]
 
 
 # ---------------------------------------------------------------------------
@@ -201,6 +202,11 @@ class OrderCreate(BaseModel):
     rx_details_json: Optional[str] = None
     total_amount: float = Field(..., ge=0)
     status: str = Field(default="Pending", max_length=50)
+    delivery_type: DeliveryType = Field(default="Store Pickup")
+    address_line: Optional[str] = Field(default=None, max_length=500)
+    landmark: Optional[str] = Field(default=None, max_length=200)
+    city: Optional[str] = Field(default=None, max_length=100)
+    pincode: Optional[str] = Field(default=None, max_length=10)
 
 
 class OrderUpdate(BaseModel):
@@ -208,6 +214,11 @@ class OrderUpdate(BaseModel):
     lens_type: Optional[str] = Field(default=None, max_length=100)
     rx_details_json: Optional[str] = None
     total_amount: Optional[float] = Field(default=None, ge=0)
+    delivery_type: Optional[DeliveryType] = None
+    address_line: Optional[str] = Field(default=None, max_length=500)
+    landmark: Optional[str] = Field(default=None, max_length=200)
+    city: Optional[str] = Field(default=None, max_length=100)
+    pincode: Optional[str] = Field(default=None, max_length=10)
 
 
 class OrderStatusUpdate(BaseModel):
@@ -223,6 +234,11 @@ class OrderOut(BaseModel):
     rx_details_json: Optional[str]
     total_amount: float
     status: str
+    delivery_type: str = "Store Pickup"
+    address_line: Optional[str] = None
+    landmark: Optional[str] = None
+    city: Optional[str] = None
+    pincode: Optional[str] = None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
@@ -242,6 +258,7 @@ class OrderTrackOut(BaseModel):
     items: list[OrderTrackItem]
     total_amount: float
     status: str
+    delivery_type: str = "Store Pickup"
     created_at: datetime
 
 

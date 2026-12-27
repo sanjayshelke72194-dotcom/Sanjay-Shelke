@@ -157,6 +157,11 @@ def build_order_caption(
     total_amount: float,
     status: str,
     google_review_link: Optional[str] = None,
+    delivery_type: str = "Store Pickup",
+    address_line: Optional[str] = None,
+    landmark: Optional[str] = None,
+    city: Optional[str] = None,
+    pincode: Optional[str] = None,
 ) -> str:
     """Build a clean WhatsApp caption for an online Storefront Order PDF."""
     lines = [
@@ -165,7 +170,16 @@ def build_order_caption(
         f"Lens Type: {lens_type or 'Frame Only'}",
         f"Total Amount: ₹{float(total_amount or 0):,.2f}",
         f"Status: {status}",
+        f"Fulfillment: {delivery_type}",
     ]
+    if delivery_type == "Home Delivery" and address_line:
+        addr_parts = [address_line.strip()]
+        if landmark and landmark.strip():
+            addr_parts.append(f"Near {landmark.strip()}")
+        city_pin = " - ".join([p for p in [(city or "").strip(), (pincode or "").strip()] if p])
+        if city_pin:
+            addr_parts.append(city_pin)
+        lines.append(f"Address: {', '.join(addr_parts)}")
     if google_review_link and google_review_link.strip():
         lines.append(f"Rate us on Google ⭐: {google_review_link.strip()}")
     return "\n".join(lines)

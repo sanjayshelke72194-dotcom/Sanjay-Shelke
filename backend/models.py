@@ -140,6 +140,11 @@ class Order(Base):
     rx_details_json = Column(Text, nullable=True)
     total_amount = Column(Float, nullable=False, default=0.0)
     status = Column(String(50), nullable=False, default="Pending", index=True)
+    delivery_type = Column(String(40), nullable=False, default="Store Pickup")
+    address_line = Column(Text, nullable=True)
+    landmark = Column(String(200), nullable=True)
+    city = Column(String(100), nullable=True)
+    pincode = Column(String(10), nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
 
 

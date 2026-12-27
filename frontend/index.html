@@ -828,7 +828,7 @@
             <!-- API Base URL -->
             <div class="glass-card p-5 space-y-3">
               <h3 class="font-display font-semibold text-sm">Backend API URL</h3>
-              <input type="url" id="set-api-base" class="glass-input glass-input-sm font-mono" value="http://localhost:8000" />
+              <input type="url" id="set-api-base" class="glass-input glass-input-sm font-mono" value="https://lenscare-optical-api.onrender.com" />
               <button type="button" id="save-api-base-btn" class="btn-glass w-full !text-xs">Apply &amp; Reconnect</button>
             </div>
           </div>
@@ -863,9 +863,10 @@
         <button type="button" class="btn-glass !p-2" onclick="closeCartDrawer()" aria-label="Close Cart">✕</button>
       </div>
 
-      <div id="cart-items-list" class="flex-1 overflow-y-auto p-5 space-y-3"></div>
+      <div class="flex-1 overflow-y-auto flex flex-col">
+      <div id="cart-items-list" class="p-5 space-y-3"></div>
 
-      <form id="order-checkout-form" class="p-5 border-t glass-divider space-y-3">
+      <form id="order-checkout-form" class="p-5 border-t glass-divider space-y-3 mt-auto">
         <!-- GST 12% / 18% Toggle & Breakdown -->
         <div class="glass-subtle p-3.5 space-y-2 text-xs">
           <div class="flex justify-between items-center text-sm">
@@ -889,6 +890,26 @@
           </div>
         </div>
 
+        <!-- Delivery Method Toggle -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-medium text-secondary">Delivery Option</span>
+            <div class="inline-flex items-center p-0.5 rounded-full glass-subtle gap-0.5" role="group" aria-label="Delivery Option">
+              <button type="button" class="gst-toggle-btn active" data-delivery-type="Store Pickup">Store Pickup</button>
+              <button type="button" class="gst-toggle-btn" data-delivery-type="Home Delivery">Home Delivery</button>
+            </div>
+          </div>
+
+          <div id="order-delivery-fields" class="hidden glass-subtle p-3 space-y-2">
+            <textarea id="order-address" class="glass-textarea glass-input-sm" rows="2" placeholder="Full Delivery Address (House/Flat, Street, Area) *"></textarea>
+            <input type="text" id="order-landmark" class="glass-input glass-input-sm" placeholder="Landmark (Optional)" />
+            <div class="grid grid-cols-2 gap-2">
+              <input type="text" id="order-city" class="glass-input glass-input-sm" value="Ahilyanagar" placeholder="City *" />
+              <input type="text" id="order-pincode" class="glass-input glass-input-sm tabular-nums" maxlength="6" inputmode="numeric" placeholder="6-digit Pincode *" />
+            </div>
+          </div>
+        </div>
+
         <div class="grid grid-cols-2 gap-2.5">
           <input type="text" id="order-name" class="glass-input glass-input-sm" required placeholder="Your Name *" />
           <input type="tel" id="order-phone" class="glass-input glass-input-sm tabular-nums" required placeholder="Phone *" />
@@ -901,6 +922,7 @@
           </button>
         </div>
       </form>
+      </div>
     </aside>
   </div>
 

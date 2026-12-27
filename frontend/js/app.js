@@ -6,7 +6,20 @@
 const STORE_ADDRESS =
   "Lenscare, Near Chintamani Hospital, Balikashram Road, Ahilyanagar - 414001";
 
-const DEFAULT_API_BASE = "http://localhost:8000";
+const DEFAULT_API_BASE = "https://lenscare-optical-api.onrender.com";
+
+function getInitialApiBase() {
+  const saved = (localStorage.getItem("lenscare_api_base") || "").trim().replace(/\/+$/, "");
+  const isLocalHost =
+    location.hostname === "localhost" ||
+    location.hostname === "127.0.0.1" ||
+    location.protocol === "file:";
+  // Ignore stale localhost overrides when opened on the live Firebase domain
+  if (saved && !isLocalHost && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(saved)) {
+    return DEFAULT_API_BASE;
+  }
+  return saved || DEFAULT_API_BASE;
+}
 
 const LENS_OPTIONS = [
   { id: "Single Vision", label: "Single Vision", desc: "Everyday distance or reading", price: 400 },
@@ -20,7 +33,8 @@ const LENS_OPTIONS = [
 const MAX_PRODUCT_IMAGES = 5;
 
 const state = {
-  apiBase: (localStorage.getItem("lenscare_api_base") || DEFAULT_API_BASE).replace(/\/+$/, ""),
+  apiBase: getInitialApiBase(),
+  orderDeliveryType: "Store Pickup",
   activeTab: "storefront",
   theme: localStorage.getItem("lenscare_theme") || "light",
   products: [],
@@ -974,7 +988,7 @@ function getCartTotals() {
 function setCartGstRate(rate) {
   state.cartGstRate = rate === 18 ? 18 : 12;
   localStorage.setItem("lenscare_cart_gst", String(state.cartGstRate));
-  document.querySelectorAll(".gst-toggle-btn").forEach((btn) => {
+  document.querySelectorAll(".gst-toggle-btn[data-cart-gst]").forEach((btn) => {
     btn.classList.toggle("active", Number(btn.dataset.cartGst) === state.cartGstRate);
   });
   renderCartTotals();
@@ -1014,7 +1028,7 @@ function removeCartItem(index) {
 
 function renderCart() {
   const list = $("cart-items-list");
-  document.querySelectorAll(".gst-toggle-btn").forEach((btn) => {
+  document.querySelectorAll(".gst-toggle-btn[data-cart-gst]").forEach((btn) => {
     btn.classList.toggle("active", Number(btn.dataset.cartGst) === state.cartGstRate);
   });
 
@@ -1079,12 +1093,55 @@ function summarizeCartLensTypes() {
   return unique.join(", ");
 }
 
+function setOrderDeliveryType(type) {
+  state.orderDeliveryType = type === "Home Delivery" ? "Home Delivery" : "Store Pickup";
+  const isDelivery = state.orderDeliveryType === "Home Delivery";
+
+  document.querySelectorAll("[data-delivery-type]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.deliveryType === state.orderDeliveryType);
+  });
+  const fields = $("order-delivery-fields");
+  if (fields) fields.classList.toggle("hidden", !isDelivery);
+
+  $("order-address").required = isDelivery;
+  $("order-city").required = isDelivery;
+  $("order-pincode").required = isDelivery;
+}
+
+function formatOrderAddress(order) {
+  if (!order || order.delivery_type !== "Home Delivery") return "";
+  const parts = [];
+  if (order.address_line && order.address_line.trim()) parts.push(order.address_line.trim());
+  if (order.landmark && order.landmark.trim()) parts.push(`Near ${order.landmark.trim()}`);
+  const cityPin = [order.city, order.pincode].map((v) => String(v || "").trim()).filter(Boolean).join(" - ");
+  if (cityPin) parts.push(cityPin);
+  return parts.join(", ");
+}
+
 async function handleOrderSubmit(e) {
   e.preventDefault();
   if (!state.cart.length) {
     showToast("Add at least one item to place an order.", "error");
     return;
   }
+
+  const deliveryType = state.orderDeliveryType;
+  const addressLine = $("order-address").value.trim();
+  const landmark = $("order-landmark").value.trim();
+  const city = $("order-city").value.trim() || "Ahilyanagar";
+  const pincode = $("order-pincode").value.replace(/\D/g, "");
+
+  if (deliveryType === "Home Delivery") {
+    if (!addressLine) {
+      showToast("Please enter your full delivery address.", "error");
+      return;
+    }
+    if (!/^\d{6}$/.test(pincode)) {
+      showToast("Please enter a valid 6-digit Pincode.", "error");
+      return;
+    }
+  }
+
   const btn = $("order-submit-btn");
   btn.disabled = true;
   try {
@@ -1105,12 +1162,19 @@ async function handleOrderSubmit(e) {
       }),
       total_amount: totals.grandTotal,
       status: "Pending",
+      delivery_type: deliveryType,
+      address_line: deliveryType === "Home Delivery" ? addressLine : null,
+      landmark: deliveryType === "Home Delivery" ? landmark || null : null,
+      city: deliveryType === "Home Delivery" ? city : null,
+      pincode: deliveryType === "Home Delivery" ? pincode : null,
     };
     const createdOrder = await apiFetch("/api/orders", { method: "POST", body: JSON.stringify(payload) });
     state.cart = [];
     saveCart();
     renderCart();
     $("order-checkout-form").reset();
+    $("order-city").value = "Ahilyanagar";
+    setOrderDeliveryType("Store Pickup");
     closeCartDrawer();
     showToast(`Order #ORD-${createdOrder.id} placed! Preparing PDF bill...`, "success");
     if (isOwnerLoggedIn()) {
@@ -1135,15 +1199,30 @@ function handleWhatsAppOrder() {
   const customerName = $("order-name").value.trim() || "Walk-in / Online Customer";
   const customerPhone = $("order-phone").value.trim() || "Not provided";
   const { subtotal, gstRate, gstAmount, grandTotal } = getCartTotals();
+  const deliveryType = state.orderDeliveryType;
 
   const lines = [
     "Hello *LENSCARE Optical*! I'd like to place an order:",
     "",
     `*Customer:* ${customerName}`,
     `*Phone:* ${customerPhone}`,
-    "",
-    "*Order Items:*",
+    `*Fulfillment:* ${deliveryType}`,
   ];
+
+  if (deliveryType === "Home Delivery") {
+    const addr = formatOrderAddress({
+      delivery_type: deliveryType,
+      address_line: $("order-address").value.trim(),
+      landmark: $("order-landmark").value.trim(),
+      city: $("order-city").value.trim() || "Ahilyanagar",
+      pincode: $("order-pincode").value.replace(/\D/g, ""),
+    });
+    if (addr) lines.push(`*Delivery Address:* ${addr}`);
+  } else {
+    lines.push(`*Pickup Store:* ${STORE_ADDRESS}`);
+  }
+
+  lines.push("", "*Order Items:*");
 
   state.cart.forEach((item, i) => {
     const lineTotal = formatINR(Number(item.price) * item.qty);
@@ -1157,9 +1236,7 @@ function handleWhatsAppOrder() {
     "",
     `Subtotal: ${formatINR(subtotal)}`,
     `GST (${gstRate}%): ${formatINR(gstAmount)}`,
-    `*Grand Total: ${formatINR(grandTotal)}*`,
-    "",
-    `Pickup/Store: ${STORE_ADDRESS}`
+    `*Grand Total: ${formatINR(grandTotal)}*`
   );
 
   window.open(getWhatsAppBaseUrl(lines.join("\n")), "_blank", "noopener,noreferrer");
@@ -2269,12 +2346,20 @@ function renderOrders() {
       } catch {
         count = 0;
       }
+      const deliveryType = o.delivery_type || "Store Pickup";
+      const fullAddr = formatOrderAddress(o);
+      const deliveryBadge =
+        deliveryType === "Home Delivery"
+          ? `<span class="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-400/30">Home Delivery</span>`
+          : `<span class="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-500/12 text-secondary border glass-divider">Store Pickup</span>`;
       return `
         <tr>
           <td class="font-mono font-semibold">#ORD-${o.id}</td>
           <td>
             <div class="font-medium">${escapeHtml(o.customer_name)}</div>
             <div class="text-xs text-muted tabular-nums">${escapeHtml(o.phone)}</div>
+            ${deliveryBadge}
+            ${fullAddr ? `<div class="text-[11px] text-secondary mt-1 max-w-[230px] leading-snug">${escapeHtml(fullAddr)}</div>` : ""}
           </td>
           <td class="text-xs">${escapeHtml(o.lens_type || "Frame Only")}</td>
           <td class="tabular-nums">${count} item(s)</td>
@@ -2502,9 +2587,16 @@ function openOrderBillModal(order, { isNewOrder = false } = {}) {
 
     <div style="display:grid; grid-template-columns:1.4fr 1fr; gap:12px; margin-top:14px;">
       <div class="a4-box">
-        <div class="a4-section-title">Customer</div>
+        <div class="a4-section-title">Customer &amp; Fulfillment</div>
         <div style="font-size:14px; font-weight:700;">${escapeHtml(order.customer_name)}</div>
         <div style="font-size:12px; color:#334155; margin-top:2px;" class="tabular-nums">Phone: ${escapeHtml(order.phone)}</div>
+        <div style="font-size:11px; color:#0f172a; margin-top:6px;">
+          <strong>${escapeHtml(order.delivery_type || "Store Pickup")}</strong>${
+            order.delivery_type === "Home Delivery" && formatOrderAddress(order)
+              ? `<div style="color:#334155; margin-top:2px; line-height:1.35;">${escapeHtml(formatOrderAddress(order))}</div>`
+              : `<div style="color:#475569; margin-top:2px;">Balikashram Road, Ahilyanagar - 414001</div>`
+          }
+        </div>
       </div>
       <div class="a4-box" style="text-align:right;">
         <div class="a4-section-title">Order Status</div>
@@ -3174,8 +3266,11 @@ function initEvents() {
   $("cart-toggle-btn").addEventListener("click", openCartDrawer);
   $("order-checkout-form").addEventListener("submit", handleOrderSubmit);
   $("order-whatsapp-btn").addEventListener("click", handleWhatsAppOrder);
-  document.querySelectorAll(".gst-toggle-btn").forEach((btn) => {
+  document.querySelectorAll(".gst-toggle-btn[data-cart-gst]").forEach((btn) => {
     btn.addEventListener("click", () => setCartGstRate(Number(btn.dataset.cartGst)));
+  });
+  document.querySelectorAll("[data-delivery-type]").forEach((btn) => {
+    btn.addEventListener("click", () => setOrderDeliveryType(btn.dataset.deliveryType));
   });
 
   // Lens selector & Reviews modal events
