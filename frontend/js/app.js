@@ -1182,10 +1182,10 @@ async function handleOrderSubmit(e) {
     if (isOwnerLoggedIn()) {
       await loadOrders();
     }
-    // Immediately open Order Confirmed / PDF Preview and auto-send to WhatsApp
+    // Immediately open Order Confirmed / PDF Preview and try auto-sending via Cloud API (no unexpected popup if unconfigured)
     openOrderBillModal(createdOrder, { isNewOrder: true });
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    await sendOrderPdfToWhatsApp(createdOrder.id, $("order-bill-wa-btn"));
+    await sendOrderPdfToWhatsApp(createdOrder.id, $("order-bill-wa-btn"), { isAuto: true });
   } catch (err) {
     showToast(`Order failed: ${err.message}`, "error");
   } finally {
@@ -1677,62 +1677,240 @@ function getInvoicePdfOptions(invoiceNo) {
   };
 }
 
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+function buildBillWhatsAppSummary(bill) {
+  const s = state.settings || state.storeInfo || {};
+  let items = [];
+  try {
+    items = JSON.parse(bill.items_json || "[]");
+  } catch {
+    items = [];
+  }
+
+  const lines = [
+    "*LENSCARE OPTICAL*",
+    "Near Chintamani Hospital, Balikashram Road, Ahilyanagar - 414001",
+    "",
+    `*Invoice #:* ${bill.invoice_no}`,
+    `*Date:* ${bill.date}`,
+    `*Customer:* ${bill.customer_name}`,
+    `*Phone:* ${bill.phone}`,
+  ];
+
+  const rx = bill.prescription;
+  if (rx) {
+    const od = [
+      rx.od_sph ? `SPH ${rx.od_sph}` : "",
+      rx.od_cyl ? `CYL ${rx.od_cyl}` : "",
+      rx.od_axis ? `AXIS ${rx.od_axis}` : "",
+      rx.od_add ? `ADD ${rx.od_add}` : "",
+    ]
+      .filter(Boolean)
+      .join(", ");
+    const os = [
+      rx.os_sph ? `SPH ${rx.os_sph}` : "",
+      rx.os_cyl ? `CYL ${rx.os_cyl}` : "",
+      rx.os_axis ? `AXIS ${rx.os_axis}` : "",
+      rx.os_add ? `ADD ${rx.os_add}` : "",
+    ]
+      .filter(Boolean)
+      .join(", ");
+    if (od || os || rx.pd) {
+      lines.push("", "*Prescription (Rx):*");
+      if (od) lines.push(`OD (R): ${od}`);
+      if (os) lines.push(`OS (L): ${os}`);
+      if (rx.pd) lines.push(`PD: ${rx.pd} mm`);
+    }
+  }
+
+  lines.push("", "*Items:*");
+  if (items.length) {
+    items.forEach((item, idx) => {
+      const qty = item.qty ?? 1;
+      const amt = Number(item.price || 0) * qty;
+      lines.push(`${idx + 1}. ${item.name || "Item"} × ${qty} — ${formatINR(amt)}`);
+    });
+  } else {
+    lines.push("—");
+  }
+
+  const totalGst = Number(bill.cgst || 0) + Number(bill.sgst || 0);
+  lines.push(
+    "",
+    `Subtotal: ${formatINR(bill.subtotal)}`,
+    `Discount: − ${formatINR(bill.discount)}`,
+    `GST (${bill.gst_percent}%): ${formatINR(totalGst)}`,
+    `*Grand Total:* ${formatINR(bill.grand_total)}`,
+    `Advance Paid: ${formatINR(bill.advance_paid)}`,
+    `*Balance Due:* ${formatINR(bill.balance_due)}`,
+    "",
+    `*Status:* ${bill.status}`,
+    `*Expected Delivery:* ${bill.delivery_date || "To be confirmed"}`
+  );
+
+  if (s.google_review_link) {
+    lines.push("", `Rate us on Google ⭐: ${s.google_review_link}`);
+  }
+  lines.push("", "Thank you for choosing LENSCARE Optical!");
+  return lines.join("\n");
+}
+
+function buildOrderWhatsAppSummary(order) {
+  const s = state.settings || state.storeInfo || {};
+  let items = [];
+  try {
+    items = JSON.parse(order.cart_items_json || "[]");
+  } catch {
+    items = [];
+  }
+
+  const statusLabel = order.status === "Completed" ? "Order Complete ✓" : order.status || "Pending";
+  const lines = [
+    "*LENSCARE OPTICAL*",
+    "Near Chintamani Hospital, Balikashram Road, Ahilyanagar - 414001",
+    "",
+    `*Order #:* #ORD-${order.id}`,
+    `*Customer:* ${order.customer_name}`,
+    `*Phone:* ${order.phone}`,
+    `*Fulfillment:* ${order.delivery_type || "Store Pickup"}`,
+  ];
+
+  const addr = formatOrderAddress(order);
+  if (addr) {
+    lines.push(`*Delivery Address:* ${addr}`);
+  }
+
+  lines.push("", "*Items:*");
+  if (items.length) {
+    items.forEach((item, idx) => {
+      const qty = item.qty ?? 1;
+      const amt = Number(item.price || 0) * qty;
+      lines.push(`${idx + 1}. ${item.name || "Eyewear"} × ${qty} — ${formatINR(amt)}`);
+    });
+  } else {
+    lines.push("—");
+  }
+
+  lines.push(
+    "",
+    `*Lens Type:* ${order.lens_type || "Frame Only"}`,
+    `*Grand Total:* ${formatINR(order.total_amount)}`,
+    `*Status:* ${statusLabel}`
+  );
+
+  if (s.google_review_link) {
+    lines.push("", `Rate us on Google ⭐: ${s.google_review_link}`);
+  }
+  lines.push("", "Thank you for choosing LENSCARE Optical!");
+  return lines.join("\n");
+}
+
+function openFreeWhatsAppWithPdf(phone, message, pdfBlob = null, filename = "invoice.pdf") {
+  if (pdfBlob) {
+    downloadBlob(pdfBlob, filename);
+  }
+  const finalPhone = formatIndianWhatsAppPhone(phone);
+  const waUrl = finalPhone
+    ? `https://wa.me/${finalPhone}?text=${encodeURIComponent(message)}`
+    : `https://wa.me/?text=${encodeURIComponent(message)}`;
+  window.open(waUrl, "_blank", "noopener,noreferrer");
+}
+
+function isWhatsAppNotConfiguredResponse(res, data) {
+  if (res.status === 503) return true;
+  if (data && data.configured === false) return true;
+  const detail = String((data && data.detail) || "");
+  return /WHATSAPP_ACCESS_TOKEN|not configured/i.test(detail);
+}
+
 async function sendInvoicePdfToWhatsApp(billId, invoiceNo, invoiceElementId = "printable-invoice", btn = null) {
   if (!billId) {
     showToast("No bill selected to send.", "error");
     return;
   }
 
+  const bill =
+    (state.currentBill && state.currentBill.id === billId ? state.currentBill : null) ||
+    state.bills.find((b) => b.id === billId) ||
+    null;
+
   const originalHtml = btn ? btn.innerHTML : null;
   if (btn) {
     btn.disabled = true;
-    btn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span>Sending PDF...</span>`;
+    btn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span>Preparing...</span>`;
   }
 
+  let pdfBlob = null;
+  const filename = buildInvoicePdfFilename(invoiceNo);
+
   try {
-    if (typeof window.html2pdf !== "function") {
-      throw new Error("PDF library (html2pdf.js) is not loaded.");
-    }
-
     const el = $(invoiceElementId);
-    if (!el || !el.innerHTML.trim()) {
-      throw new Error("Invoice element is empty. Open the invoice preview and try again.");
+    if (typeof window.html2pdf === "function" && el && el.innerHTML.trim()) {
+      pdfBlob = await window
+        .html2pdf()
+        .set(getInvoicePdfOptions(invoiceNo))
+        .from(el)
+        .outputPdf("blob");
     }
 
-    const filename = buildInvoicePdfFilename(invoiceNo);
-    const pdfBlob = await window
-      .html2pdf()
-      .set(getInvoicePdfOptions(invoiceNo))
-      .from(el)
-      .outputPdf("blob");
+    if (pdfBlob) {
+      const formData = new FormData();
+      formData.append("pdf", pdfBlob, filename);
 
-    const formData = new FormData();
-    formData.append("pdf", pdfBlob, filename);
+      const res = await fetch(`${state.apiBase}/api/bills/${billId}/send-whatsapp`, {
+        method: "POST",
+        headers: getAuthHeaders(),
+        body: formData,
+      });
 
-    const res = await fetch(`${state.apiBase}/api/bills/${billId}/send-whatsapp`, {
-      method: "POST",
-      headers: getAuthHeaders(),
-      body: formData,
-    });
+      let data = null;
+      try {
+        data = await res.json();
+      } catch {
+        data = null;
+      }
 
-    let data = null;
-    try {
-      data = await res.json();
-    } catch {
-      data = null;
-    }
+      if (res.ok && data && data.sent) {
+        showToast("PDF Bill sent to customer's WhatsApp!", "success");
+        return;
+      }
 
-    if (!res.ok) {
+      // Free fallback when Meta WhatsApp Cloud API credentials aren't configured
+      if (isWhatsAppNotConfiguredResponse(res, data) && bill) {
+        openFreeWhatsAppWithPdf(bill.phone, buildBillWhatsAppSummary(bill), pdfBlob, filename);
+        showToast("PDF downloaded — attach it in WhatsApp!", "success");
+        return;
+      }
+
       throw new Error((data && data.detail) || `Backend returned HTTP ${res.status}`);
     }
 
-    if (data && data.sent) {
-      showToast("PDF Bill sent to customer's WhatsApp!", "success");
+    if (bill) {
+      openFreeWhatsAppWithPdf(bill.phone, buildBillWhatsAppSummary(bill), null, filename);
+      showToast("Opened WhatsApp with invoice summary!", "success");
     } else {
-      throw new Error((data && data.detail) || "WhatsApp API did not confirm delivery.");
+      throw new Error("Could not load invoice details.");
     }
   } catch (err) {
-    showToast(`WhatsApp PDF send failed: ${err.message}`, "error");
+    if (bill) {
+      openFreeWhatsAppWithPdf(bill.phone, buildBillWhatsAppSummary(bill), pdfBlob, filename);
+      showToast(
+        pdfBlob ? "PDF downloaded — attach it in WhatsApp!" : "Opened WhatsApp with invoice summary!",
+        "success"
+      );
+    } else {
+      showToast(`WhatsApp share failed: ${err.message}`, "error");
+    }
   } finally {
     if (btn && originalHtml !== null) {
       btn.innerHTML = originalHtml;
@@ -2705,58 +2883,84 @@ function downloadOrderBillPDF() {
     });
 }
 
-async function sendOrderPdfToWhatsApp(orderId, btn = null) {
+async function sendOrderPdfToWhatsApp(orderId, btn = null, { isAuto = false } = {}) {
   if (!orderId) return;
+  const order =
+    (state.currentOrderBill && state.currentOrderBill.id === orderId ? state.currentOrderBill : null) ||
+    state.orders.find((o) => o.id === orderId) ||
+    null;
+
   const targetBtn = btn || $("order-bill-wa-btn");
   const originalHtml = targetBtn ? targetBtn.innerHTML : null;
   if (targetBtn) {
     targetBtn.disabled = true;
-    targetBtn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span>Sending PDF...</span>`;
+    targetBtn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span>Preparing...</span>`;
   }
 
+  let pdfBlob = null;
+  const filename = buildOrderPdfFilename(orderId);
+
   try {
-    if (typeof window.html2pdf !== "function") {
-      throw new Error("PDF library (html2pdf.js) is not loaded.");
-    }
     const el = $("printable-order-bill");
-    if (!el || !el.innerHTML.trim()) {
-      throw new Error("Order bill preview is empty.");
+    if (typeof window.html2pdf === "function" && el && el.innerHTML.trim()) {
+      pdfBlob = await window
+        .html2pdf()
+        .set(getOrderPdfOptions(orderId))
+        .from(el)
+        .outputPdf("blob");
     }
 
-    const filename = buildOrderPdfFilename(orderId);
-    const pdfBlob = await window
-      .html2pdf()
-      .set(getOrderPdfOptions(orderId))
-      .from(el)
-      .outputPdf("blob");
+    if (pdfBlob) {
+      const formData = new FormData();
+      formData.append("pdf", pdfBlob, filename);
 
-    const formData = new FormData();
-    formData.append("pdf", pdfBlob, filename);
+      const res = await fetch(`${state.apiBase}/api/orders/${orderId}/send-whatsapp`, {
+        method: "POST",
+        headers: getAuthHeaders(),
+        body: formData,
+      });
 
-    const res = await fetch(`${state.apiBase}/api/orders/${orderId}/send-whatsapp`, {
-      method: "POST",
-      headers: getAuthHeaders(),
-      body: formData,
-    });
+      let data = null;
+      try {
+        data = await res.json();
+      } catch {
+        data = null;
+      }
 
-    let data = null;
-    try {
-      data = await res.json();
-    } catch {
-      data = null;
-    }
+      if (res.ok && data && data.sent) {
+        showToast(`Order #ORD-${orderId} PDF sent to customer's WhatsApp!`, "success");
+        return;
+      }
 
-    if (!res.ok) {
+      if (isWhatsAppNotConfiguredResponse(res, data)) {
+        if (isAuto) {
+          showToast("Order confirmed! Tap Download PDF or Send on WhatsApp anytime.", "info");
+          return;
+        }
+        if (order) {
+          openFreeWhatsAppWithPdf(order.phone, buildOrderWhatsAppSummary(order), pdfBlob, filename);
+          showToast("PDF downloaded — attach it in WhatsApp!", "success");
+          return;
+        }
+      }
+
       throw new Error((data && data.detail) || `Backend returned HTTP ${res.status}`);
     }
 
-    if (data && data.sent) {
-      showToast(`Order #ORD-${orderId} PDF sent to customer's WhatsApp!`, "success");
-    } else {
-      throw new Error((data && data.detail) || "WhatsApp API did not confirm delivery.");
+    if (!isAuto && order) {
+      openFreeWhatsAppWithPdf(order.phone, buildOrderWhatsAppSummary(order), null, filename);
+      showToast("Opened WhatsApp with order summary!", "success");
     }
   } catch (err) {
-    showToast(`WhatsApp PDF not sent: ${err.message} You can still use Download PDF.`, "error");
+    if (!isAuto && order) {
+      openFreeWhatsAppWithPdf(order.phone, buildOrderWhatsAppSummary(order), pdfBlob, filename);
+      showToast(
+        pdfBlob ? "PDF downloaded — attach it in WhatsApp!" : "Opened WhatsApp with order summary!",
+        "success"
+      );
+    } else if (!isAuto) {
+      showToast(`WhatsApp share failed: ${err.message}`, "error");
+    }
   } finally {
     if (targetBtn && originalHtml !== null) {
       targetBtn.innerHTML = originalHtml;
