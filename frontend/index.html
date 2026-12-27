@@ -1,0 +1,1432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LENSCARE OPTICAL — Storefront, POS & Rx Suite</title>
+  <link rel="icon" type="image/png" href="assets/lenscarelogo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ["Inter", "system-ui", "sans-serif"],
+            display: ["Plus Jakarta Sans", "Inter", "sans-serif"],
+          },
+        },
+      },
+    };
+  </script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.2/html2pdf.bundle.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body class="antialiased">
+  <!-- Ambient Gradient Mesh Background -->
+  <div class="mesh-bg" aria-hidden="true">
+    <div class="mesh-orb mesh-orb-1"></div>
+    <div class="mesh-orb mesh-orb-2"></div>
+    <div class="mesh-orb mesh-orb-3"></div>
+  </div>
+
+  <!-- Main Shell -->
+  <div class="relative min-h-screen flex flex-col no-print">
+    <!-- Top Floating Glass Navbar -->
+    <header class="sticky top-0 z-40 px-3 sm:px-6 pt-3 sm:pt-4 no-print">
+      <div class="max-w-7xl mx-auto glass-nav px-4 sm:px-5 py-3">
+        <div class="flex items-center justify-between gap-3">
+          <!-- Brand -->
+          <button
+            type="button"
+            class="flex items-center gap-3 text-left shrink-0 group"
+            onclick="switchTab('storefront')"
+          >
+            <div class="brand-logo-wrap brand-logo-nav group-hover:scale-105 transition-transform">
+              <img
+                src="assets/lenscarelogo.png"
+                alt="LENSCARE Optical"
+                class="w-full h-full object-contain block"
+              />
+            </div>
+            <div class="leading-tight">
+              <div class="font-display font-extrabold tracking-tight text-base sm:text-lg">
+                LENSCARE <span class="text-sky-500 dark:text-cyan-400">OPTICAL</span>
+              </div>
+              <div class="text-[11px] text-muted hidden sm:block">Ahilyanagar • Vision Studio</div>
+            </div>
+          </button>
+
+          <!-- Desktop 5 Smooth Tabs (Admin tabs hidden until Owner logs in) -->
+          <nav class="hidden lg:flex items-center gap-1" aria-label="Primary">
+            <button type="button" class="nav-tab active" data-tab="storefront">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9l2-5h14l2 5"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8h14v-8"/></svg>
+              <span>Storefront</span>
+            </button>
+            <button type="button" class="nav-tab owner-only hidden" data-tab="pos">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h4M7 16h2M15 12h2v4h-2z"/></svg>
+              <span>Billing / POS</span>
+            </button>
+            <button type="button" class="nav-tab owner-only hidden" data-tab="bills">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16l3-2 3 2 3-2 3 2 3-2V8z"/><path d="M14 2v6h6M8 12h8M8 16h5"/></svg>
+              <span>Rx Records &amp; Bills</span>
+            </button>
+            <button type="button" class="nav-tab owner-only hidden" data-tab="inventory">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3.3 8L12 13l8.7-5M12 22V13"/></svg>
+              <span>Inventory</span>
+            </button>
+            <button type="button" class="nav-tab owner-only hidden" data-tab="settings">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              <span>Store Settings</span>
+            </button>
+          </nav>
+
+          <!-- Right Controls -->
+          <div class="flex items-center gap-2 shrink-0">
+            <!-- API Status Pill -->
+            <div
+              id="api-status-pill"
+              class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium glass-subtle"
+              title="Backend API Status"
+            >
+              <span id="api-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+              <span id="api-status-text" class="text-secondary">Connecting</span>
+            </div>
+
+            <!-- Cart Button -->
+            <button
+              type="button"
+              id="cart-toggle-btn"
+              class="btn-glass relative !px-3 !py-2"
+              aria-label="Open Cart"
+            >
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="9" cy="20" r="1.5"/><circle cx="17" cy="20" r="1.5"/><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 2-1.6L21 7H6"/></svg>
+              <span
+                id="cart-badge"
+                class="min-w-[1.25rem] h-5 px-1 rounded-full text-[11px] font-bold bg-gradient-to-r from-sky-500 to-cyan-400 text-white inline-flex items-center justify-center"
+              >0</span>
+            </button>
+
+            <!-- Owner Login / Logout Button -->
+            <button
+              type="button"
+              id="auth-toggle-btn"
+              class="btn-glass !px-3 !py-2 !text-xs whitespace-nowrap"
+              aria-label="Owner Login"
+            >
+              <svg id="auth-lock-icon" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              <span id="auth-toggle-label">Owner Login</span>
+            </button>
+
+            <!-- Light/Dark Toggle -->
+            <button
+              type="button"
+              id="theme-toggle-btn"
+              class="btn-glass !p-2"
+              aria-label="Toggle Light or Dark Mode"
+              title="Toggle theme"
+            >
+              <svg id="icon-moon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+              <svg id="icon-sun" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Mobile / Tablet Tab Strip (shown only when Owner is logged in) -->
+        <nav class="owner-only hidden lg:hidden items-center gap-1.5 mt-3 pt-2.5 border-t glass-divider overflow-x-auto no-scrollbar" aria-label="Mobile Navigation">
+          <button type="button" class="nav-tab active" data-tab="storefront">Storefront</button>
+          <button type="button" class="nav-tab" data-tab="pos">Billing / POS</button>
+          <button type="button" class="nav-tab" data-tab="bills">Rx &amp; Bills</button>
+          <button type="button" class="nav-tab" data-tab="inventory">Inventory</button>
+          <button type="button" class="nav-tab" data-tab="settings">Settings</button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- Offline / Error Banner -->
+    <div id="api-banner" class="hidden max-w-7xl w-full mx-auto px-3 sm:px-6 mt-4 no-print">
+      <div class="glass-card !border-rose-400/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm">
+        <div class="flex items-center gap-2.5 text-rose-600 dark:text-rose-300">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+          <span id="api-banner-msg">Unable to reach backend API at http://localhost:8000.</span>
+        </div>
+        <button type="button" class="btn-glass !py-1.5 !px-3 !text-xs" onclick="bootstrapApp()">Retry Connection</button>
+      </div>
+    </div>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-6 sm:py-8">
+      <!-- ================================================================
+           TAB 1: STOREFRONT
+           ================================================================ -->
+      <section id="view-storefront" class="view-section active space-y-6">
+        <!-- Editorial CLEAR VISION Hero Poster -->
+        <div class="hero-poster">
+          <!-- Top Visual Stage -->
+          <div class="hero-stage">
+            <!-- Split Background Typography -->
+            <div class="hero-split-text" aria-hidden="true">
+              <span class="hero-word">CLEAR</span>
+              <span class="hero-word hero-word-right">VISION</span>
+            </div>
+
+            <!-- Left Floating Callout: Blue Light Protection -->
+            <div class="hero-callout hero-callout-left">
+              <div class="hero-callout-thumb bg-sky-100/90 text-sky-600">
+                <svg class="w-6 h-5" viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <rect x="2" y="6" width="9" height="8" rx="3" fill="rgba(56,189,248,0.28)" />
+                  <rect x="17" y="6" width="9" height="8" rx="3" fill="rgba(56,189,248,0.28)" />
+                  <path d="M11 9.5h6" />
+                </svg>
+              </div>
+              <div class="leading-tight">
+                <div class="text-[11px] sm:text-xs font-bold text-slate-900">Blue Light</div>
+                <div class="text-[10px] sm:text-[11px] text-slate-600 font-medium">Protection</div>
+              </div>
+              <span class="hero-callout-pointer hidden sm:block" aria-hidden="true"></span>
+            </div>
+
+            <!-- Central Eyewear Visual Slot (replace src with assets/hero-eyewear.png anytime) -->
+            <div class="hero-visual-frame">
+              <img
+                src="assets/hero-eyewear.svg"
+                alt="LENSCARE Optical signature eyewear collection"
+                class="hero-visual-img"
+              />
+            </div>
+
+            <!-- Right Floating Callout: UV400 Protection -->
+            <div class="hero-callout hero-callout-right">
+              <span class="hero-callout-pointer hidden sm:block" aria-hidden="true"></span>
+              <div class="hero-callout-thumb bg-slate-900 text-cyan-300">
+                <svg class="w-6 h-5" viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+                  <path d="M2 8c0-1.5 1-2.5 3-2.5h5c1.5 0 2.5 1 2.2 3-.4 3.5-2.2 6-5.2 6S2 12 2 8z" fill="rgba(15,23,42,0.9)" />
+                  <path d="M26 8c0-1.5-1-2.5-3-2.5h-5c-1.5 0-2.5 1-2.2 3 .4 3.5 2.2 6 5.2 6s5-2.5 5-6.5z" fill="rgba(15,23,42,0.9)" />
+                  <path d="M12.2 7.5h3.6" />
+                </svg>
+              </div>
+              <div class="leading-tight">
+                <div class="text-[11px] sm:text-xs font-bold text-slate-900">UV400</div>
+                <div class="text-[10px] sm:text-[11px] text-slate-600 font-medium">Protection</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom 3-Card Glass Strip (No Reviews / Ratings) -->
+          <div class="hero-strip">
+            <!-- Left Card -->
+            <div class="hero-strip-card">
+              <div class="flex items-start gap-3">
+                <div class="w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-400/35 text-sky-600 flex items-center justify-center shrink-0">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z" />
+                    <circle cx="12" cy="12" r="2.8" />
+                  </svg>
+                </div>
+                <p class="text-xs sm:text-[13px] leading-relaxed text-slate-700 font-medium">
+                  Empowering vision with next-generation eyewear designed for everyday comfort.
+                </p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 pt-1">
+                <button type="button" class="hero-cta-dark" onclick="scrollToCatalog()">
+                  Explore Frames <span aria-hidden="true">→</span>
+                </button>
+                <button type="button" class="hero-cta-outline" onclick="openEyeTestModal()">
+                  Book Eye Test
+                </button>
+              </div>
+            </div>
+
+            <!-- Center Card with Overlapping Dark Pill -->
+            <div class="hero-strip-card hero-strip-center">
+              <button type="button" class="hero-overlap-pill" onclick="scrollToCatalog()">
+                <span>View Collection</span>
+                <span class="opacity-40">|</span>
+                <span id="hero-starting-price" class="text-cyan-300 font-bold tabular-nums">Starting ₹1,599</span>
+              </button>
+              <div class="space-y-1.5 pt-2">
+                <h1 class="font-display font-extrabold text-lg sm:text-xl tracking-tight text-slate-900 leading-snug">
+                  Discover Advanced Eyewear Innovation
+                </h1>
+                <p class="text-xs sm:text-[13px] text-slate-600 max-w-md mx-auto">
+                  Precision-crafted frames with Blue-Cut, UV400 &amp; custom Rx lenses.
+                </p>
+              </div>
+            </div>
+
+            <!-- Right Card: Clean Store Highlight (NO Reviews/Ratings) -->
+            <div class="hero-strip-card">
+              <div class="space-y-1.5">
+                <div class="inline-flex items-center gap-1.5 text-xs font-extrabold tracking-tight text-slate-900">
+                  <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                  LENSCARE Optical
+                </div>
+                <p class="text-xs sm:text-[13px] leading-relaxed text-slate-700">
+                  Balikashram Road, Near Chintamani Hospital, Ahilyanagar • Same-day Rx fitting &amp; direct WhatsApp order updates.
+                </p>
+              </div>
+              <div class="flex items-center justify-between gap-2 pt-1">
+                <button type="button" class="hero-cta-dark" onclick="openTrackOrderModal()">
+                  <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+                  <span>Track Order</span>
+                </button>
+                <span class="text-[11px] font-semibold text-sky-700">Ahilyanagar • 414001</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Filters & Search -->
+        <div id="storefront-catalog" class="scroll-mt-28 glass-card p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div id="storefront-categories" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 md:pb-0">
+            <button type="button" class="filter-pill active" data-category="All">All</button>
+            <button type="button" class="filter-pill" data-category="Eyeglasses">Eyeglasses</button>
+            <button type="button" class="filter-pill" data-category="Sunglasses">Sunglasses</button>
+            <button type="button" class="filter-pill" data-category="Contact Lenses">Contact Lenses</button>
+            <button type="button" class="filter-pill" data-category="Blue-Light Glasses">Blue-Light Glasses</button>
+            <button type="button" class="filter-pill" data-category="Kids Frames">Kids Frames</button>
+          </div>
+          <div class="relative w-full md:w-72 shrink-0">
+            <svg class="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+            <input
+              type="search"
+              id="storefront-search"
+              class="glass-input !pl-10"
+              placeholder="Search frame name or shape..."
+            />
+          </div>
+        </div>
+
+        <!-- Product Grid -->
+        <div id="storefront-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+      </section>
+
+      <!-- ================================================================
+           TAB 2: BILLING / POS
+           ================================================================ -->
+      <section id="view-pos" class="view-section space-y-6">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 class="font-display font-bold text-2xl sm:text-3xl tracking-tight">Billing / POS</h2>
+            <p class="text-sm text-secondary">Generate GST invoices, record OD/OS prescriptions, and auto-deduct stock.</p>
+          </div>
+          <div class="glass-subtle px-3.5 py-2 text-xs font-semibold tabular-nums text-sky-600 dark:text-cyan-300">
+            Auto Invoice Series: <span id="pos-next-invoice">#LC-2026-XXX</span>
+          </div>
+        </div>
+
+        <!-- Editing Existing Bill Banner -->
+        <div id="pos-editing-banner" class="hidden glass-card !border-amber-400/50 p-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-400/35 text-amber-600 dark:text-amber-300 flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            </div>
+            <div>
+              <div class="font-display font-bold text-sm">Editing Invoice <span id="pos-editing-inv" class="font-mono text-amber-600 dark:text-amber-300"></span></div>
+              <div class="text-xs text-secondary">Make your changes below and click <strong>Update Bill</strong> to save.</div>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" class="btn-whatsapp !py-2 !px-3.5 !text-xs" onclick="openAddPaymentModal(state.editingBillId)">+ Add Payment</button>
+            <button type="button" class="btn-glass !py-2 !px-3.5 !text-xs" onclick="cancelEditBill()">Cancel Edit</button>
+          </div>
+        </div>
+
+        <!-- Billing Confirmation Banner (shown after Save Bill) -->
+        <div id="pos-confirm-banner" class="hidden glass-card !border-emerald-400/45 p-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-emerald-600 dark:text-emerald-300 flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>
+            </div>
+            <div>
+              <div class="font-display font-bold text-sm">Bill saved: <span id="pos-confirm-inv" class="font-mono text-sky-600 dark:text-cyan-300"></span></div>
+              <div class="text-xs text-secondary" id="pos-confirm-meta"></div>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="pos-confirm-view-btn" class="btn-glass !py-2 !px-3.5 !text-xs">View Invoice</button>
+            <button type="button" id="pos-confirm-wa-btn" class="btn-whatsapp !py-2 !px-3.5 !text-xs">
+              <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.46 0 .08 5.38.08 11.98c0 2.11.55 4.17 1.6 5.99L0 24l6.2-1.62a11.93 11.93 0 0 0 5.86 1.5h.01c6.6 0 11.98-5.38 11.98-11.98 0-3.2-1.25-6.2-3.53-8.42zM12.07 21.86h-.01a9.89 9.89 0 0 1-5.04-1.38l-.36-.22-3.68.96.98-3.59-.24-.37a9.85 9.85 0 0 1-1.52-5.28c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.12 1.03 6.99 2.9a9.82 9.82 0 0 1 2.9 6.99c0 5.45-4.44 9.88-9.92 9.88zm5.43-7.4c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.64.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.76-1.66-2.06-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.62.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.69.25-1.29.17-1.41-.07-.13-.27-.2-.57-.35z"/></svg>
+              <span>Share on WhatsApp</span>
+            </button>
+            <button type="button" class="btn-glass !p-2 !text-xs" onclick="dismissPosConfirmBanner()" aria-label="Dismiss">✕</button>
+          </div>
+        </div>
+
+        <form id="pos-form" class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          <!-- Left Column (Customer, Rx, Line Items) -->
+          <div class="xl:col-span-2 space-y-5">
+            <!-- Customer Details -->
+            <div class="glass-card p-5 space-y-4">
+              <h3 class="font-display font-semibold text-base flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+                Customer Details
+              </h3>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                <div class="sm:col-span-2 lg:col-span-1">
+                  <label class="block text-xs font-medium text-secondary mb-1">Customer Name *</label>
+                  <input type="text" id="pos-name" class="glass-input" required placeholder="e.g. Rohan Deshmukh" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-secondary mb-1">Phone Number *</label>
+                  <input type="tel" id="pos-phone" class="glass-input tabular-nums" required placeholder="e.g. 9822012345" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-secondary mb-1">Age</label>
+                  <input type="number" id="pos-age" class="glass-input tabular-nums" min="0" max="130" placeholder="32" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-secondary mb-1">Bill Date *</label>
+                  <input type="date" id="pos-date" class="glass-input tabular-nums" required />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-secondary mb-1">Expected Delivery Date</label>
+                  <input type="date" id="pos-delivery" class="glass-input tabular-nums" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-secondary mb-1">Payment Mode</label>
+                  <select id="pos-payment-mode" class="glass-select">
+                    <option value="UPI">UPI</option>
+                    <option value="Cash">Cash</option>
+                    <option value="Card">Card</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- OD / OS Prescription -->
+            <div class="glass-card p-5 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="font-display font-semibold text-base flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+                  Eye Prescription (OD / OS)
+                </h3>
+                <div class="flex items-center gap-2">
+                  <label class="text-xs font-medium text-secondary">PD (mm)</label>
+                  <input type="text" id="rx-pd" class="glass-input glass-input-sm !w-24 tabular-nums" placeholder="62" />
+                </div>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full min-w-[460px] text-sm border-separate border-spacing-y-2">
+                  <thead>
+                    <tr class="text-xs uppercase tracking-wider text-muted">
+                      <th class="text-left px-2">Eye</th>
+                      <th class="text-left px-1">SPH</th>
+                      <th class="text-left px-1">CYL</th>
+                      <th class="text-left px-1">AXIS</th>
+                      <th class="text-left px-1">ADD</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td class="px-2 font-semibold text-sky-600 dark:text-cyan-300">OD (Right)</td>
+                      <td class="px-1"><input type="text" id="rx-od-sph" class="glass-input glass-input-sm tabular-nums" placeholder="-1.50" /></td>
+                      <td class="px-1"><input type="text" id="rx-od-cyl" class="glass-input glass-input-sm tabular-nums" placeholder="-0.50" /></td>
+                      <td class="px-1"><input type="text" id="rx-od-axis" class="glass-input glass-input-sm tabular-nums" placeholder="90" /></td>
+                      <td class="px-1"><input type="text" id="rx-od-add" class="glass-input glass-input-sm tabular-nums" placeholder="+1.25" /></td>
+                    </tr>
+                    <tr>
+                      <td class="px-2 font-semibold text-sky-600 dark:text-cyan-300">OS (Left)</td>
+                      <td class="px-1"><input type="text" id="rx-os-sph" class="glass-input glass-input-sm tabular-nums" placeholder="-1.25" /></td>
+                      <td class="px-1"><input type="text" id="rx-os-cyl" class="glass-input glass-input-sm tabular-nums" placeholder="-0.25" /></td>
+                      <td class="px-1"><input type="text" id="rx-os-axis" class="glass-input glass-input-sm tabular-nums" placeholder="180" /></td>
+                      <td class="px-1"><input type="text" id="rx-os-add" class="glass-input glass-input-sm tabular-nums" placeholder="+1.25" /></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Add Line Items -->
+            <div class="glass-card p-5 space-y-4">
+              <h3 class="font-display font-semibold text-base flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                Frames, Lenses &amp; Services
+              </h3>
+
+              <!-- Add from Inventory -->
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                <div class="sm:col-span-7">
+                  <label class="block text-xs font-medium text-secondary mb-1">Add Product from Inventory</label>
+                  <select id="pos-product-select" class="glass-select"></select>
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block text-xs font-medium text-secondary mb-1">Qty</label>
+                  <input type="number" id="pos-product-qty" class="glass-input tabular-nums" min="1" value="1" />
+                </div>
+                <div class="sm:col-span-3">
+                  <button type="button" id="pos-add-product-btn" class="btn-glass w-full">+ Add Frame</button>
+                </div>
+              </div>
+
+              <!-- Add Custom / Lens Item -->
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end pt-3 border-t glass-divider">
+                <div class="sm:col-span-5">
+                  <label class="block text-xs font-medium text-secondary mb-1">Custom Item / Lens Upgrade</label>
+                  <input type="text" id="pos-custom-name" class="glass-input" placeholder="e.g. Blue-Cut Anti-Glare Lens" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block text-xs font-medium text-secondary mb-1">Qty</label>
+                  <input type="number" id="pos-custom-qty" class="glass-input tabular-nums" min="1" value="1" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block text-xs font-medium text-secondary mb-1">Price (₹)</label>
+                  <input type="number" id="pos-custom-price" class="glass-input tabular-nums" min="0" step="1" placeholder="800" />
+                </div>
+                <div class="sm:col-span-3">
+                  <button type="button" id="pos-add-custom-btn" class="btn-glass w-full">+ Add Custom</button>
+                </div>
+              </div>
+
+              <!-- Items Table -->
+              <div class="overflow-x-auto pt-2">
+                <table class="glass-table min-w-[460px]">
+                  <thead>
+                    <tr>
+                      <th>Item</th>
+                      <th>Qty</th>
+                      <th>Unit Price</th>
+                      <th>Total</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="pos-items-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column: Invoice Summary -->
+          <div class="space-y-5">
+            <div class="glass-card-strong p-5 sm:p-6 sticky top-28 space-y-4">
+              <h3 class="font-display font-bold text-lg">Invoice Summary</h3>
+
+              <div class="space-y-3 text-sm">
+                <div class="flex justify-between">
+                  <span class="text-secondary">Subtotal</span>
+                  <span id="sum-subtotal" class="font-semibold tabular-nums">₹0.00</span>
+                </div>
+
+                <!-- Discount (% or ₹ toggle) -->
+                <div class="space-y-1.5">
+                  <div class="flex items-center justify-between">
+                    <label for="pos-discount" class="text-xs font-medium text-secondary">Discount</label>
+                    <div class="inline-flex items-center p-0.5 rounded-full glass-subtle gap-0.5" role="group" aria-label="Discount Mode">
+                      <button type="button" class="gst-toggle-btn active" data-discount-mode="₹">₹</button>
+                      <button type="button" class="gst-toggle-btn" data-discount-mode="%">%</button>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <input type="number" id="pos-discount" class="glass-input glass-input-sm tabular-nums" min="0" step="0.5" value="0" />
+                    <span id="sum-discount-inr" class="text-xs text-muted tabular-nums whitespace-nowrap">−₹0.00</span>
+                  </div>
+                </div>
+
+                <!-- GST 0% / 5% / 12% / 18% Toggle -->
+                <div class="flex items-center justify-between pt-0.5 gap-2">
+                  <span class="text-xs font-medium text-secondary shrink-0">GST Rate</span>
+                  <div class="inline-flex items-center p-0.5 rounded-full glass-subtle gap-0.5" role="group" aria-label="POS GST Rate">
+                    <button type="button" class="gst-toggle-btn" data-pos-gst="0">0%</button>
+                    <button type="button" class="gst-toggle-btn" data-pos-gst="5">5%</button>
+                    <button type="button" class="gst-toggle-btn active" data-pos-gst="12">12%</button>
+                    <button type="button" class="gst-toggle-btn" data-pos-gst="18">18%</button>
+                  </div>
+                </div>
+                <div id="sum-gst-zero-row" class="hidden flex justify-between text-xs text-muted">
+                  <span>GST (0%)</span>
+                  <span class="tabular-nums">₹0.00</span>
+                </div>
+                <div id="sum-cgst-row" class="flex justify-between text-xs text-muted">
+                  <span>CGST (<span id="sum-cgst-rate">6</span>%)</span>
+                  <span id="sum-cgst" class="tabular-nums">₹0.00</span>
+                </div>
+                <div id="sum-sgst-row" class="flex justify-between text-xs text-muted">
+                  <span>SGST (<span id="sum-sgst-rate">6</span>%)</span>
+                  <span id="sum-sgst" class="tabular-nums">₹0.00</span>
+                </div>
+
+                <div class="pt-3 border-t glass-divider flex justify-between items-baseline">
+                  <span class="font-semibold">Grand Total</span>
+                  <span id="sum-grand" class="font-display font-extrabold text-2xl tabular-nums text-sky-600 dark:text-cyan-300">₹0.00</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 pt-1">
+                  <div>
+                    <label class="block text-xs text-secondary mb-1">Advance Paid (₹)</label>
+                    <input type="number" id="pos-advance" class="glass-input glass-input-sm tabular-nums" min="0" step="1" value="0" />
+                  </div>
+                  <div>
+                    <label class="block text-xs text-secondary mb-1">Status</label>
+                    <select id="pos-status" class="glass-select glass-input-sm">
+                      <option value="">Auto</option>
+                      <option value="Paid">Paid</option>
+                      <option value="Partial">Partial</option>
+                      <option value="Ready for Pickup">Ready for Pickup</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="glass-subtle px-3.5 py-2.5 flex justify-between items-center">
+                  <span class="text-xs font-medium text-secondary">Balance Due</span>
+                  <span id="sum-balance" class="font-bold text-base tabular-nums">₹0.00</span>
+                </div>
+              </div>
+
+              <button type="submit" id="pos-submit-btn" class="btn-primary w-full !py-3">
+                Save Bill
+              </button>
+              <button type="button" id="pos-reset-btn" class="btn-glass w-full !text-xs">
+                Clear Form
+              </button>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <!-- ================================================================
+           TAB 3: RX RECORDS & BILLS
+           ================================================================ -->
+      <section id="view-bills" class="view-section space-y-6">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 class="font-display font-bold text-2xl sm:text-3xl tracking-tight">Rx Records &amp; Bills</h2>
+            <p class="text-sm text-secondary">Search invoices by customer name, phone, or invoice number and view saved prescriptions.</p>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" class="filter-pill active" id="subtab-bills-btn">Bills &amp; Rx</button>
+            <button type="button" class="filter-pill" id="subtab-orders-btn">Storefront Orders</button>
+          </div>
+        </div>
+
+        <!-- KPI Strip -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="glass-card p-4">
+            <div class="text-xs font-medium text-muted">Total Bills</div>
+            <div id="kpi-bills-count" class="font-display font-bold text-2xl tabular-nums mt-1">0</div>
+          </div>
+          <div class="glass-card p-4">
+            <div class="text-xs font-medium text-muted">Total Billed</div>
+            <div id="kpi-bills-total" class="font-display font-bold text-2xl tabular-nums mt-1 text-sky-600 dark:text-cyan-300">₹0</div>
+          </div>
+          <div class="glass-card p-4">
+            <div class="text-xs font-medium text-muted">Pending Balance</div>
+            <div id="kpi-bills-due" class="font-display font-bold text-2xl tabular-nums mt-1 text-amber-600 dark:text-amber-300">₹0</div>
+          </div>
+        </div>
+
+        <!-- Bills Panel -->
+        <div id="panel-bills" class="space-y-4">
+          <div class="glass-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="relative flex-1 max-w-md">
+              <svg class="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+              <input
+                type="search"
+                id="bills-search"
+                class="glass-input !pl-10"
+                placeholder="Search customer name, phone, or #LC-2026-..."
+              />
+            </div>
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar">
+              <button type="button" class="filter-pill active" data-bill-status="">All</button>
+              <button type="button" class="filter-pill" data-bill-status="Paid">Paid</button>
+              <button type="button" class="filter-pill" data-bill-status="Partial">Partial</button>
+              <button type="button" class="filter-pill" data-bill-status="Ready for Pickup">Ready</button>
+            </div>
+          </div>
+
+          <div class="glass-card overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="glass-table min-w-[760px]">
+                <thead>
+                  <tr>
+                    <th>Invoice</th>
+                    <th>Customer</th>
+                    <th>Date / Delivery</th>
+                    <th>Grand Total</th>
+                    <th>Balance</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="bills-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Storefront Orders Panel -->
+        <div id="panel-orders" class="hidden space-y-4">
+          <div class="glass-card overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="glass-table min-w-[680px]">
+                <thead>
+                  <tr>
+                    <th>Order ID</th>
+                    <th>Customer</th>
+                    <th>Lens Type</th>
+                    <th>Items</th>
+                    <th>Total</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="orders-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           TAB 4: INVENTORY
+           ================================================================ -->
+      <section id="view-inventory" class="view-section space-y-6">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 class="font-display font-bold text-2xl sm:text-3xl tracking-tight">Inventory</h2>
+            <p class="text-sm text-secondary">Add, edit, restock, and manage eyewear catalog items synced with Storefront and POS.</p>
+          </div>
+          <button type="button" class="btn-primary" onclick="openProductModal()">+ Add Product</button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="glass-card p-4">
+            <div class="text-xs font-medium text-muted">Total SKUs</div>
+            <div id="kpi-inv-skus" class="font-display font-bold text-2xl tabular-nums mt-1">0</div>
+          </div>
+          <div class="glass-card p-4">
+            <div class="text-xs font-medium text-muted">Total Units in Stock</div>
+            <div id="kpi-inv-units" class="font-display font-bold text-2xl tabular-nums mt-1 text-emerald-600 dark:text-emerald-300">0</div>
+          </div>
+          <div class="glass-card p-4">
+            <div class="text-xs font-medium text-muted">Low Stock (≤ 5)</div>
+            <div id="kpi-inv-low" class="font-display font-bold text-2xl tabular-nums mt-1 text-rose-600 dark:text-rose-300">0</div>
+          </div>
+        </div>
+
+        <div class="glass-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="relative flex-1 max-w-md">
+            <svg class="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+            <input type="search" id="inventory-search" class="glass-input !pl-10" placeholder="Filter inventory by name..." />
+          </div>
+          <select id="inventory-category-filter" class="glass-select sm:w-56">
+            <option value="">All Categories</option>
+            <option value="Eyeglasses">Eyeglasses</option>
+            <option value="Sunglasses">Sunglasses</option>
+            <option value="Contact Lenses">Contact Lenses</option>
+            <option value="Blue-Light Glasses">Blue-Light Glasses</option>
+            <option value="Kids Frames">Kids Frames</option>
+          </select>
+        </div>
+
+        <div class="glass-card overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="glass-table min-w-[700px]">
+              <thead>
+                <tr>
+                  <th>Product</th>
+                  <th>Category</th>
+                  <th>Shape</th>
+                  <th>Price</th>
+                  <th>Stock</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="inventory-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           TAB 5: STORE SETTINGS
+           ================================================================ -->
+      <section id="view-settings" class="view-section space-y-6">
+        <div>
+          <h2 class="font-display font-bold text-2xl sm:text-3xl tracking-tight">Store Settings</h2>
+          <p class="text-sm text-secondary">Configure UPI payments, Google Review link, contact details, GSTIN, and API endpoint.</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <form id="settings-form" class="glass-card p-6 lg:col-span-2 space-y-4">
+            <h3 class="font-display font-semibold text-base">Business &amp; Payment Configuration</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-medium text-secondary mb-1">Payee Name</label>
+                <input type="text" id="set-payee" class="glass-input" required placeholder="LENSCARE Optical" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-secondary mb-1">UPI ID</label>
+                <input type="text" id="set-upi" class="glass-input" placeholder="lenscare.ahilyanagar@upi" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-secondary mb-1">Shop Phone</label>
+                <input type="text" id="set-phone" class="glass-input tabular-nums" placeholder="+91 98220 00000" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-secondary mb-1">GSTIN</label>
+                <input type="text" id="set-gstin" class="glass-input uppercase" placeholder="27AABCL1234F1Z5" />
+              </div>
+              <div>
+                <label for="setting-starting-price" class="block text-xs font-medium text-secondary mb-1">Storefront Starting Price (₹)</label>
+                <input type="number" id="setting-starting-price" class="glass-input tabular-nums" min="0" step="1" placeholder="1599" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-medium text-secondary mb-1">Google Review Link</label>
+                <input type="url" id="set-review" class="glass-input" placeholder="https://g.page/r/..." />
+              </div>
+            </div>
+            <div class="pt-2 flex flex-wrap gap-3">
+              <button type="submit" class="btn-primary">Save Store Settings</button>
+            </div>
+          </form>
+
+          <div class="space-y-5">
+            <!-- UPI Preview Card -->
+            <div class="glass-card p-5 space-y-3">
+              <h3 class="font-display font-semibold text-base">Live UPI Preview</h3>
+              <div class="glass-subtle p-4 space-y-2 text-xs">
+                <div class="flex justify-between gap-2">
+                  <span class="text-muted">Payee</span>
+                  <span id="preview-payee" class="font-semibold text-right">LENSCARE OPTICAL</span>
+                </div>
+                <div class="flex justify-between gap-2">
+                  <span class="text-muted">UPI ID</span>
+                  <span id="preview-upi" class="font-mono text-sky-600 dark:text-cyan-300 break-all text-right">—</span>
+                </div>
+                <div class="flex justify-between gap-2">
+                  <span class="text-muted">GSTIN</span>
+                  <span id="preview-gstin" class="font-mono text-right">—</span>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-3 pt-1">
+                <div class="flex flex-col items-center gap-1.5">
+                  <div id="settings-upi-qr" class="qr-preview-box"></div>
+                  <span class="text-[10px] font-medium text-muted text-center">Sample UPI QR (₹100)</span>
+                </div>
+                <div class="flex flex-col items-center gap-1.5">
+                  <div id="settings-review-qr" class="qr-preview-box"></div>
+                  <span class="text-[10px] font-medium text-muted text-center">Google Review QR</span>
+                </div>
+              </div>
+              <a
+                id="preview-review-link"
+                href="#"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn-glass w-full !text-xs"
+              >Open Google Review Link</a>
+            </div>
+
+            <!-- API Base URL -->
+            <div class="glass-card p-5 space-y-3">
+              <h3 class="font-display font-semibold text-sm">Backend API URL</h3>
+              <input type="url" id="set-api-base" class="glass-input glass-input-sm font-mono" value="http://localhost:8000" />
+              <button type="button" id="save-api-base-btn" class="btn-glass w-full !text-xs">Apply &amp; Reconnect</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="px-3 sm:px-6 pb-6 pt-4 no-print">
+      <div class="max-w-7xl mx-auto glass-card px-5 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs sm:text-sm">
+        <div class="font-display font-bold tracking-tight">
+          LENSCARE <span class="text-sky-500 dark:text-cyan-400">OPTICAL</span>
+        </div>
+        <div class="text-secondary text-center sm:text-right">
+          Lenscare, Near Chintamani Hospital, Balikashram Road, Ahilyanagar - 414001
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ====================================================================
+       SLIDE-OVER CART DRAWER
+       ==================================================================== -->
+  <div id="cart-overlay" class="hidden fixed inset-0 z-50 no-print">
+    <div class="absolute inset-0 overlay-backdrop" onclick="closeCartDrawer()"></div>
+    <aside
+      id="cart-drawer"
+      class="drawer-panel absolute top-0 right-0 h-full w-full max-w-md glass-card-strong !rounded-r-none !rounded-l-3xl flex flex-col"
+    >
+      <div class="flex items-center justify-between p-5 border-b glass-divider">
+        <h3 class="font-display font-bold text-lg">Your Cart</h3>
+        <button type="button" class="btn-glass !p-2" onclick="closeCartDrawer()" aria-label="Close Cart">✕</button>
+      </div>
+
+      <div id="cart-items-list" class="flex-1 overflow-y-auto p-5 space-y-3"></div>
+
+      <form id="order-checkout-form" class="p-5 border-t glass-divider space-y-3">
+        <!-- GST 12% / 18% Toggle & Breakdown -->
+        <div class="glass-subtle p-3.5 space-y-2 text-xs">
+          <div class="flex justify-between items-center text-sm">
+            <span class="text-secondary">Subtotal</span>
+            <span id="cart-subtotal" class="font-semibold tabular-nums">₹0.00</span>
+          </div>
+          <div class="flex justify-between items-center">
+            <span class="text-secondary font-medium">GST Rate</span>
+            <div class="inline-flex items-center p-0.5 rounded-full glass-subtle gap-0.5" role="group" aria-label="GST Rate">
+              <button type="button" class="gst-toggle-btn active" data-cart-gst="12">12%</button>
+              <button type="button" class="gst-toggle-btn" data-cart-gst="18">18%</button>
+            </div>
+          </div>
+          <div class="flex justify-between items-center text-muted">
+            <span>GST (<span id="cart-gst-rate">12</span>%)</span>
+            <span id="cart-gst-amount" class="tabular-nums">₹0.00</span>
+          </div>
+          <div class="flex justify-between items-center pt-2 border-t glass-divider">
+            <span class="text-sm font-semibold">Grand Total</span>
+            <span id="cart-total" class="font-display font-extrabold text-xl tabular-nums text-sky-600 dark:text-cyan-300">₹0.00</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <input type="text" id="order-name" class="glass-input glass-input-sm" required placeholder="Your Name *" />
+          <input type="tel" id="order-phone" class="glass-input glass-input-sm tabular-nums" required placeholder="Phone *" />
+        </div>
+        <div class="grid grid-cols-1 gap-2">
+          <button type="submit" id="order-submit-btn" class="btn-primary w-full">Place Order</button>
+          <button type="button" id="order-whatsapp-btn" class="btn-whatsapp w-full">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.46 0 .08 5.38.08 11.98c0 2.11.55 4.17 1.6 5.99L0 24l6.2-1.62a11.93 11.93 0 0 0 5.86 1.5h.01c6.6 0 11.98-5.38 11.98-11.98 0-3.2-1.25-6.2-3.53-8.42zM12.07 21.86h-.01a9.89 9.89 0 0 1-5.04-1.38l-.36-.22-3.68.96.98-3.59-.24-.37a9.85 9.85 0 0 1-1.52-5.28c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.12 1.03 6.99 2.9a9.82 9.82 0 0 1 2.9 6.99c0 5.45-4.44 9.88-9.92 9.88zm5.43-7.4c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.64.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.76-1.66-2.06-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.62.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.69.25-1.29.17-1.41-.07-.13-.27-.2-.57-.35z"/></svg>
+            <span>Order via WhatsApp</span>
+          </button>
+        </div>
+      </form>
+    </aside>
+  </div>
+
+  <!-- ====================================================================
+       PRODUCT LENS SELECTOR, GALLERY & REVIEWS MODAL
+       ==================================================================== -->
+  <div id="lens-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 no-print">
+    <div class="absolute inset-0 overlay-backdrop" onclick="closeLensModal()"></div>
+    <div class="relative z-10 w-full max-w-2xl max-h-[92vh] overflow-y-auto glass-card-strong p-5 sm:p-6 space-y-6">
+    <form id="lens-form" class="space-y-5">
+      <div class="flex items-start justify-between gap-4">
+        <div class="min-w-0">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-sky-600 dark:text-cyan-300" id="lens-prod-meta"></div>
+          <h3 id="lens-prod-name" class="font-display font-bold text-lg sm:text-xl leading-snug"></h3>
+          <div class="text-xs text-muted tabular-nums mt-0.5">Frame Base: <span id="lens-prod-price" class="font-semibold text-secondary"></span> • <span id="lens-prod-stock"></span></div>
+        </div>
+        <button type="button" class="btn-glass !p-2 shrink-0" onclick="closeLensModal()" aria-label="Close">✕</button>
+      </div>
+
+      <!-- Product Multi-Image Gallery -->
+      <div class="space-y-2.5">
+        <div class="relative aspect-[16/9] max-h-64 w-full rounded-2xl overflow-hidden border glass-divider bg-slate-100/60 dark:bg-slate-900/60">
+          <img
+            id="lens-prod-img"
+            src=""
+            alt=""
+            class="w-full h-full object-contain sm:object-cover block"
+          />
+          <button
+            type="button"
+            id="lens-gallery-prev"
+            class="hidden gallery-arrow left-2.5"
+            onclick="stepLensGallery(-1)"
+            aria-label="Previous image"
+          >‹</button>
+          <button
+            type="button"
+            id="lens-gallery-next"
+            class="hidden gallery-arrow right-2.5"
+            onclick="stepLensGallery(1)"
+            aria-label="Next image"
+          >›</button>
+          <span
+            id="lens-gallery-counter"
+            class="hidden absolute bottom-2.5 right-2.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-black/60 text-white backdrop-blur-sm tabular-nums"
+          >1 / 1</span>
+        </div>
+        <div id="lens-gallery-thumbs" class="hidden flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5"></div>
+      </div>
+
+      <!-- Lens Type Options -->
+      <div class="space-y-2.5">
+        <div class="flex items-center justify-between">
+          <label class="text-xs font-semibold uppercase tracking-wider text-muted">Choose Lens Type</label>
+          <span class="text-xs text-muted">Frame + Lens bundled</span>
+        </div>
+        <div id="lens-options-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+      </div>
+
+      <!-- Optional OD / OS Prescription Accordion -->
+      <div class="glass-subtle p-4 space-y-3">
+        <label class="flex items-center justify-between cursor-pointer gap-2">
+          <span class="text-sm font-semibold flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+            Add Prescription (OD / OS) <span class="text-xs font-normal text-muted">— Optional</span>
+          </span>
+          <input type="checkbox" id="lens-rx-toggle" class="w-4 h-4 accent-cyan-500 rounded" />
+        </label>
+        <div id="lens-rx-fields" class="hidden space-y-3 pt-2 border-t glass-divider">
+          <div class="flex items-center justify-end gap-2">
+            <label class="text-xs font-medium text-secondary">PD (mm)</label>
+            <input type="text" id="lens-rx-pd" class="glass-input glass-input-sm !w-24 tabular-nums" placeholder="62" />
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full min-w-[420px] text-xs border-separate border-spacing-y-1.5">
+              <thead>
+                <tr class="uppercase tracking-wider text-muted">
+                  <th class="text-left px-1">Eye</th>
+                  <th class="text-left px-1">SPH</th>
+                  <th class="text-left px-1">CYL</th>
+                  <th class="text-left px-1">AXIS</th>
+                  <th class="text-left px-1">ADD</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="px-1 font-semibold text-sky-600 dark:text-cyan-300">OD (Right)</td>
+                  <td class="px-1"><input type="text" id="lens-rx-od-sph" class="glass-input glass-input-sm tabular-nums" placeholder="-1.50" /></td>
+                  <td class="px-1"><input type="text" id="lens-rx-od-cyl" class="glass-input glass-input-sm tabular-nums" placeholder="-0.50" /></td>
+                  <td class="px-1"><input type="text" id="lens-rx-od-axis" class="glass-input glass-input-sm tabular-nums" placeholder="90" /></td>
+                  <td class="px-1"><input type="text" id="lens-rx-od-add" class="glass-input glass-input-sm tabular-nums" placeholder="+1.25" /></td>
+                </tr>
+                <tr>
+                  <td class="px-1 font-semibold text-sky-600 dark:text-cyan-300">OS (Left)</td>
+                  <td class="px-1"><input type="text" id="lens-rx-os-sph" class="glass-input glass-input-sm tabular-nums" placeholder="-1.25" /></td>
+                  <td class="px-1"><input type="text" id="lens-rx-os-cyl" class="glass-input glass-input-sm tabular-nums" placeholder="-0.25" /></td>
+                  <td class="px-1"><input type="text" id="lens-rx-os-axis" class="glass-input glass-input-sm tabular-nums" placeholder="180" /></td>
+                  <td class="px-1"><input type="text" id="lens-rx-os-add" class="glass-input glass-input-sm tabular-nums" placeholder="+1.25" /></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quantity & Add to Cart Footer -->
+      <div class="flex flex-wrap items-center justify-between gap-4 pt-2 border-t glass-divider">
+        <div class="flex items-center gap-3">
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="lens-qty-minus" class="btn-glass !w-8 !h-8 !p-0">−</button>
+            <span id="lens-qty-val" class="w-7 text-center font-bold tabular-nums">1</span>
+            <button type="button" id="lens-qty-plus" class="btn-glass !w-8 !h-8 !p-0">+</button>
+          </div>
+          <div class="leading-tight">
+            <div class="text-[11px] text-muted">Item Total</div>
+            <div id="lens-total-price" class="font-display font-extrabold text-xl tabular-nums text-sky-600 dark:text-cyan-300">₹0</div>
+          </div>
+        </div>
+        <div class="flex gap-2.5">
+          <button type="button" class="btn-glass" onclick="closeLensModal()">Cancel</button>
+          <button type="submit" class="btn-primary !px-6">Add to Cart</button>
+        </div>
+      </div>
+    </form>
+
+    <!-- Customer Reviews Section (sibling to lens-form; no nested forms) -->
+    <div id="modal-reviews-section" class="pt-5 border-t glass-divider space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h4 class="font-display font-bold text-base">Customer Reviews</h4>
+        <div id="reviews-summary-badge" class="glass-subtle px-3 py-1 text-xs font-semibold tabular-nums text-amber-600 dark:text-amber-300">
+          No reviews yet
+        </div>
+      </div>
+
+      <!-- Scrollable Reviews List -->
+      <div id="reviews-list" class="max-h-56 overflow-y-auto space-y-2.5 pr-1"></div>
+
+      <!-- Write a Review Form -->
+      <form id="review-form" class="glass-subtle p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="text-sm font-semibold">Write a Review</div>
+          <div id="review-star-picker" class="flex items-center gap-1" role="radiogroup" aria-label="Rating out of 5">
+            <button type="button" class="star-pick active" data-star="1" aria-label="1 star">★</button>
+            <button type="button" class="star-pick active" data-star="2" aria-label="2 stars">★</button>
+            <button type="button" class="star-pick active" data-star="3" aria-label="3 stars">★</button>
+            <button type="button" class="star-pick active" data-star="4" aria-label="4 stars">★</button>
+            <button type="button" class="star-pick active" data-star="5" aria-label="5 stars">★</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <input type="text" id="review-name" class="glass-input glass-input-sm" required placeholder="Your Name *" />
+          <div class="text-[11px] text-muted flex items-center sm:justify-end">
+            Selected: <span id="review-rating-label" class="ml-1 font-semibold text-amber-600 dark:text-amber-300 tabular-nums">5 / 5 Stars</span>
+          </div>
+        </div>
+        <textarea id="review-comment" class="glass-textarea glass-input-sm" rows="2" placeholder="Share your experience with the frame fit, lens clarity, or comfort..."></textarea>
+        <div class="flex justify-end">
+          <button type="submit" id="review-submit-btn" class="btn-primary !py-2 !px-4 !text-xs">Submit Review</button>
+        </div>
+      </form>
+    </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       BOOK EYE TEST MODAL
+       ==================================================================== -->
+  <div id="eyetest-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 no-print">
+    <div class="absolute inset-0 overlay-backdrop" onclick="closeEyeTestModal()"></div>
+    <form id="eyetest-form" class="relative z-10 w-full max-w-md glass-card-strong p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="font-display font-bold text-lg">Book Free Eye Test</h3>
+          <p class="text-xs text-muted">Computerized checkup at Balikashram Road, Ahilyanagar</p>
+        </div>
+        <button type="button" class="btn-glass !p-2" onclick="closeEyeTestModal()" aria-label="Close">✕</button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-secondary mb-1">Full Name *</label>
+          <input type="text" id="et-name" class="glass-input" required placeholder="e.g. Sneha Patil" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-secondary mb-1">Phone Number *</label>
+          <input type="tel" id="et-phone" class="glass-input tabular-nums" required placeholder="e.g. 9822012345" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-secondary mb-1">Preferred Date *</label>
+            <input type="date" id="et-date" class="glass-input tabular-nums" required />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-secondary mb-1">Time Slot *</label>
+            <select id="et-slot" class="glass-select">
+              <option value="10:30 AM - 12:00 PM">10:30 AM - 12:00 PM</option>
+              <option value="12:00 PM - 2:00 PM">12:00 PM - 2:00 PM</option>
+              <option value="4:00 PM - 6:00 PM">4:00 PM - 6:00 PM</option>
+              <option value="6:00 PM - 8:30 PM">6:00 PM - 8:30 PM</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-secondary mb-1">Note (Optional)</label>
+          <input type="text" id="et-note" class="glass-input" placeholder="Existing glasses check / eye strain / contact lens trial" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2.5 pt-2">
+        <button type="button" class="btn-glass" onclick="closeEyeTestModal()">Cancel</button>
+        <button type="submit" class="btn-whatsapp">Confirm on WhatsApp</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ====================================================================
+       PRODUCT ADD / EDIT MODAL
+       ==================================================================== -->
+  <div id="product-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 no-print">
+    <div class="absolute inset-0 overlay-backdrop" onclick="closeProductModal()"></div>
+    <form id="product-form" class="relative z-10 w-full max-w-lg glass-card-strong p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="product-modal-title" class="font-display font-bold text-lg">Add Product</h3>
+        <button type="button" class="btn-glass !p-2" onclick="closeProductModal()">✕</button>
+      </div>
+      <input type="hidden" id="prod-id" />
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div class="sm:col-span-2">
+          <label class="block text-xs font-medium text-secondary mb-1">Product Name *</label>
+          <input type="text" id="prod-name" class="glass-input" required />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-secondary mb-1">Category *</label>
+          <select id="prod-category" class="glass-select" required>
+            <option value="Eyeglasses">Eyeglasses</option>
+            <option value="Sunglasses">Sunglasses</option>
+            <option value="Contact Lenses">Contact Lenses</option>
+            <option value="Blue-Light Glasses">Blue-Light Glasses</option>
+            <option value="Kids Frames">Kids Frames</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-secondary mb-1">Shape</label>
+          <input type="text" id="prod-shape" class="glass-input" placeholder="Round, Rectangle, Aviator..." />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-secondary mb-1">Price (₹) *</label>
+          <input type="number" id="prod-price" class="glass-input tabular-nums" min="0" step="0.01" required />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-secondary mb-1">Stock *</label>
+          <input type="number" id="prod-stock" class="glass-input tabular-nums" min="0" required />
+        </div>
+        <div class="sm:col-span-2 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="block text-xs font-medium text-secondary">Product Images (up to 5 angles)</label>
+            <span id="prod-images-count" class="text-[11px] font-semibold tabular-nums text-sky-600 dark:text-cyan-300">0 / 5 images uploaded</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <label id="prod-upload-label" class="btn-glass !py-1.5 !px-3.5 !text-xs cursor-pointer">
+              <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5M12 3v12"/></svg>
+              <span>Upload Images</span>
+              <input
+                type="file"
+                id="prod-image-file"
+                accept="image/png,image/jpeg,image/webp"
+                multiple
+                class="sr-only"
+              />
+            </label>
+            <span id="prod-upload-status" class="text-[11px] text-muted">JPG, PNG, WEBP (max 5 MB each)</span>
+          </div>
+
+          <!-- Horizontal 5-Thumbnail Preview Grid -->
+          <div id="prod-images-grid" class="grid grid-cols-5 gap-2"></div>
+
+          <!-- Optional Paste Image URL -->
+          <div class="flex items-center gap-2">
+            <input type="text" id="prod-image-url-input" class="glass-input glass-input-sm flex-1" placeholder="Or paste image URL (https://... or /uploads/...)" />
+            <button type="button" id="prod-add-url-btn" class="btn-glass !py-1.5 !px-3 !text-xs shrink-0">+ Add URL</button>
+          </div>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2.5 pt-2">
+        <button type="button" class="btn-glass" onclick="closeProductModal()">Cancel</button>
+        <button type="submit" class="btn-primary">Save Product</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ====================================================================
+       A4 TAX INVOICE / RX VIEW, PDF DOWNLOAD & PRINT MODAL
+       ==================================================================== -->
+  <div id="invoice-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5">
+    <div class="absolute inset-0 overlay-backdrop no-print" onclick="closeInvoiceModal()"></div>
+    <div class="relative z-10 w-full max-w-4xl max-h-[94vh] flex flex-col glass-card-strong overflow-hidden">
+      <!-- Modal Toolbar (hidden in print/PDF) -->
+      <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b glass-divider no-print">
+        <div class="flex items-center gap-2.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>
+          <span class="font-display font-bold text-sm sm:text-base">Tax Invoice Preview (A4)</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="share-whatsapp-btn" class="btn-whatsapp !py-2 !px-3.5 !text-xs" onclick="shareCurrentBillOnWhatsApp()">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.46 0 .08 5.38.08 11.98c0 2.11.55 4.17 1.6 5.99L0 24l6.2-1.62a11.93 11.93 0 0 0 5.86 1.5h.01c6.6 0 11.98-5.38 11.98-11.98 0-3.2-1.25-6.2-3.53-8.42zM12.07 21.86h-.01a9.89 9.89 0 0 1-5.04-1.38l-.36-.22-3.68.96.98-3.59-.24-.37a9.85 9.85 0 0 1-1.52-5.28c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.12 1.03 6.99 2.9a9.82 9.82 0 0 1 2.9 6.99c0 5.45-4.44 9.88-9.92 9.88zm5.43-7.4c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.64.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.76-1.66-2.06-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.62.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.69.25-1.29.17-1.41-.07-.13-.27-.2-.57-.35z"/></svg>
+            <span>Share on WhatsApp</span>
+          </button>
+          <button type="button" id="download-pdf-btn" class="btn-primary !py-2 !px-3.5 !text-xs" onclick="downloadInvoicePDF()">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5M12 15V3"/></svg>
+            <span>Download PDF</span>
+          </button>
+          <button type="button" class="btn-glass !py-2 !px-3.5 !text-xs" onclick="window.print()">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+            <span>Print Invoice</span>
+          </button>
+          <button type="button" class="btn-glass !py-2 !px-3 !text-xs" onclick="closeInvoiceModal()">Close</button>
+        </div>
+      </div>
+
+      <!-- Crisp White A4 Paper Sheet Preview -->
+      <div class="flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-200/70 dark:bg-slate-950/60">
+        <div id="printable-invoice" class="a4-invoice mx-auto"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       SHOP OWNER LOGIN MODAL
+       ==================================================================== -->
+  <div id="login-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 no-print">
+    <div class="absolute inset-0 overlay-backdrop" onclick="closeLoginModal()"></div>
+    <form id="login-form" class="relative z-10 w-full max-w-sm glass-card-strong p-6 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="brand-logo-wrap brand-logo-modal">
+            <img
+              src="assets/lenscarelogo.png"
+              alt="LENSCARE Optical"
+              class="w-full h-full object-contain block"
+            />
+          </div>
+          <div>
+            <h3 class="font-display font-bold text-lg leading-tight">Owner Login</h3>
+            <p class="text-xs text-muted">Access POS, Rx Records, Inventory &amp; Settings</p>
+          </div>
+        </div>
+        <button type="button" class="btn-glass !p-2" onclick="closeLoginModal()" aria-label="Close">✕</button>
+      </div>
+
+      <div id="login-error" class="hidden glass-subtle !border-rose-400/45 px-3 py-2 text-xs text-rose-600 dark:text-rose-300 font-medium"></div>
+
+      <div class="space-y-3">
+        <div>
+          <label for="login-username" class="block text-xs font-medium text-secondary mb-1">Username</label>
+          <input
+            type="text"
+            id="login-username"
+            class="glass-input"
+            autocomplete="username"
+            required
+            placeholder="admin"
+          />
+        </div>
+        <div>
+          <label for="login-password" class="block text-xs font-medium text-secondary mb-1">Password / PIN</label>
+          <div class="relative">
+            <input
+              type="password"
+              id="login-password"
+              class="glass-input !pr-11"
+              autocomplete="current-password"
+              required
+              placeholder="Enter password or PIN"
+            />
+            <button
+              type="button"
+              id="login-toggle-pw"
+              class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-muted hover:text-sky-500 px-1.5 py-1"
+              aria-label="Toggle password visibility"
+            >Show</button>
+          </div>
+        </div>
+      </div>
+
+      <button type="submit" id="login-submit-btn" class="btn-primary w-full !py-2.5">
+        Sign In as Owner
+      </button>
+    </form>
+  </div>
+
+  <!-- ====================================================================
+       CUSTOMER TRACK ORDER MODAL
+       ==================================================================== -->
+  <div id="track-order-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 no-print">
+    <div class="absolute inset-0 overlay-backdrop" onclick="closeTrackOrderModal()"></div>
+    <div class="relative z-10 w-full max-w-xl max-h-[90vh] flex flex-col glass-card-strong overflow-hidden">
+      <div class="flex items-start justify-between gap-3 p-5 border-b glass-divider">
+        <div>
+          <h3 class="font-display font-bold text-lg">Track Your Order</h3>
+          <p class="text-xs text-muted">Check live status: Pending, Shipped, or Order Complete</p>
+        </div>
+        <button type="button" class="btn-glass !p-2" onclick="closeTrackOrderModal()" aria-label="Close">✕</button>
+      </div>
+
+      <form id="track-order-form" class="p-5 pb-3 flex flex-col sm:flex-row gap-2.5">
+        <input
+          type="text"
+          id="track-query-input"
+          class="glass-input flex-1"
+          required
+          placeholder="Enter Phone Number or Order ID (e.g. #ORD-1)"
+        />
+        <button type="submit" id="track-submit-btn" class="btn-primary shrink-0 !px-5">
+          Check Status
+        </button>
+      </form>
+
+      <div id="track-results" class="flex-1 overflow-y-auto px-5 pb-5 space-y-3.5">
+        <div class="text-center text-xs text-muted py-6">
+          Enter your 10-digit phone number or Order ID above to view your order progress.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       ORDER CONFIRMED / ORDER BILL PDF PREVIEW MODAL
+       ==================================================================== -->
+  <div id="order-bill-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5">
+    <div class="absolute inset-0 overlay-backdrop no-print" onclick="closeOrderBillModal()"></div>
+    <div class="relative z-10 w-full max-w-4xl max-h-[94vh] flex flex-col glass-card-strong overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b glass-divider no-print">
+        <div class="flex items-center gap-2.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+          <span id="order-bill-modal-title" class="font-display font-bold text-sm sm:text-base">Order Bill Preview</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="order-bill-wa-btn" class="btn-whatsapp !py-2 !px-3.5 !text-xs" onclick="sendCurrentOrderPdfToWhatsApp()">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.46 0 .08 5.38.08 11.98c0 2.11.55 4.17 1.6 5.99L0 24l6.2-1.62a11.93 11.93 0 0 0 5.86 1.5h.01c6.6 0 11.98-5.38 11.98-11.98 0-3.2-1.25-6.2-3.53-8.42zM12.07 21.86h-.01a9.89 9.89 0 0 1-5.04-1.38l-.36-.22-3.68.96.98-3.59-.24-.37a9.85 9.85 0 0 1-1.52-5.28c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.12 1.03 6.99 2.9a9.82 9.82 0 0 1 2.9 6.99c0 5.45-4.44 9.88-9.92 9.88zm5.43-7.4c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.64.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.76-1.66-2.06-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.62.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.69.25-1.29.17-1.41-.07-.13-.27-.2-.57-.35z"/></svg>
+            <span>Send on WhatsApp</span>
+          </button>
+          <button type="button" id="order-bill-pdf-btn" class="btn-primary !py-2 !px-3.5 !text-xs" onclick="downloadOrderBillPDF()">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5M12 15V3"/></svg>
+            <span>Download PDF</span>
+          </button>
+          <button type="button" class="btn-glass !py-2 !px-3 !text-xs" onclick="closeOrderBillModal()">Close</button>
+        </div>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-200/70 dark:bg-slate-950/60">
+        <div id="printable-order-bill" class="a4-invoice mx-auto"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       ADD PAYMENT / SUBSEQUENT ADVANCE MODAL
+       ==================================================================== -->
+  <div id="add-payment-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 no-print">
+    <div class="absolute inset-0 overlay-backdrop" onclick="closeAddPaymentModal()"></div>
+    <div class="relative z-10 w-full max-w-md max-h-[92vh] overflow-y-auto glass-card-strong p-6 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="font-display font-bold text-lg">Add Payment</h3>
+          <p class="text-xs text-muted"><span id="pay-modal-inv" class="font-mono font-semibold text-sky-600 dark:text-cyan-300"></span> • <span id="pay-modal-customer"></span></p>
+        </div>
+        <button type="button" class="btn-glass !p-2" onclick="closeAddPaymentModal()" aria-label="Close">✕</button>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2.5 text-center">
+        <div class="glass-subtle p-2.5">
+          <div class="text-[10px] uppercase tracking-wider text-muted">Grand Total</div>
+          <div id="pay-modal-grand" class="font-bold text-sm tabular-nums mt-0.5">₹0</div>
+        </div>
+        <div class="glass-subtle p-2.5">
+          <div class="text-[10px] uppercase tracking-wider text-muted">Paid So Far</div>
+          <div id="pay-modal-paid" class="font-bold text-sm tabular-nums text-emerald-600 dark:text-emerald-300 mt-0.5">₹0</div>
+        </div>
+        <div class="glass-subtle p-2.5">
+          <div class="text-[10px] uppercase tracking-wider text-muted">Balance Due</div>
+          <div id="pay-modal-due" class="font-bold text-sm tabular-nums text-amber-600 dark:text-amber-300 mt-0.5">₹0</div>
+        </div>
+      </div>
+
+      <form id="add-payment-form" class="space-y-3">
+        <input type="hidden" id="pay-bill-id" />
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label for="pay-amount" class="text-xs font-medium text-secondary">+ Add Payment (₹) *</label>
+            <button type="button" id="pay-full-btn" class="text-[11px] font-semibold text-sky-600 dark:text-cyan-300 hover:underline">Pay Full Balance</button>
+          </div>
+          <input type="number" id="pay-amount" class="glass-input tabular-nums" min="0.01" step="0.01" required placeholder="e.g. 500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="pay-date" class="block text-xs font-medium text-secondary mb-1">Payment Date *</label>
+            <input type="date" id="pay-date" class="glass-input tabular-nums" required />
+          </div>
+          <div>
+            <label for="pay-mode" class="block text-xs font-medium text-secondary mb-1">Payment Mode</label>
+            <select id="pay-mode" class="glass-select">
+              <option value="UPI">UPI</option>
+              <option value="Cash">Cash</option>
+              <option value="Card">Card</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="pay-note" class="block text-xs font-medium text-secondary mb-1">Note (Optional)</label>
+          <input type="text" id="pay-note" class="glass-input" placeholder="e.g. Second installment / final balance" />
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" class="btn-glass" onclick="closeAddPaymentModal()">Cancel</button>
+          <button type="submit" id="pay-submit-btn" class="btn-primary">Record Payment</button>
+        </div>
+      </form>
+
+      <div class="pt-3 border-t glass-divider space-y-2">
+        <div class="text-xs font-semibold uppercase tracking-wider text-muted">Payment History</div>
+        <div id="pay-history-list" class="space-y-1.5 text-xs"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none no-print"></div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>

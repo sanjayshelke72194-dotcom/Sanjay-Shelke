@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 460" fill="none">
+  <defs>
+    <linearGradient id="lensLeft" x1="170" y1="130" x2="420" y2="340" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0f172a" stop-opacity="0.92"/>
+      <stop offset="48%" stop-color="#1e293b" stop-opacity="0.86"/>
+      <stop offset="82%" stop-color="#0369a1" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.58"/>
+    </linearGradient>
+    <linearGradient id="lensRight" x1="540" y1="130" x2="790" y2="340" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0f172a" stop-opacity="0.92"/>
+      <stop offset="48%" stop-color="#1e293b" stop-opacity="0.86"/>
+      <stop offset="82%" stop-color="#0e7490" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#22d3ee" stop-opacity="0.58"/>
+    </linearGradient>
+    <linearGradient id="frameMetal" x1="120" y1="120" x2="840" y2="280" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#020617"/>
+      <stop offset="28%" stop-color="#334155"/>
+      <stop offset="50%" stop-color="#0f172a"/>
+      <stop offset="72%" stop-color="#475569"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.62"/>
+      <stop offset="35%" stop-color="#bae6fd" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="floorShadow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#0f172a" stop-opacity="0.24"/>
+      <stop offset="65%" stop-color="#0284c7" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#0f172a" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="softGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Soft Floating Ground Shadow -->
+  <ellipse cx="480" cy="396" rx="310" ry="26" fill="url(#floorShadow)"/>
+
+  <!-- subtle back temple arms -->
+  <path d="M126 176 L46 138 Q30 132 24 148" stroke="#1e293b" stroke-width="11" stroke-linecap="round" opacity="0.58"/>
+  <path d="M834 176 L914 138 Q930 132 936 148" stroke="#1e293b" stroke-width="11" stroke-linecap="round" opacity="0.58"/>
+
+  <!-- Top titanium double bridge bar -->
+  <path d="M430 174 Q480 156 530 174" stroke="url(#frameMetal)" stroke-width="11" stroke-linecap="round"/>
+  <path d="M442 204 Q480 188 518 204" stroke="#334155" stroke-width="7" stroke-linecap="round"/>
+
+  <!-- Left Lens & Frame -->
+  <g>
+    <path d="M144 166 C144 132, 186 116, 294 116 C392 116, 434 134, 434 178 C434 258, 390 330, 294 330 C190 330, 144 268, 144 166 Z"
+          fill="url(#lensLeft)" stroke="url(#frameMetal)" stroke-width="15"/>
+    <!-- Inner cyan anti-reflective edge gleam -->
+    <path d="M158 170 C158 143, 196 129, 294 129 C380 129, 419 144, 419 180 C419 250, 381 316, 294 316 C199 316, 158 261, 158 170 Z"
+          stroke="#7dd3fc" stroke-opacity="0.35" stroke-width="2.5"/>
+    <!-- Crisp diagonal glass reflections -->
+    <path d="M188 156 L264 130 L218 290 L166 248 Z" fill="url(#sheen)"/>
+    <path d="M294 128 L334 128 L272 308 L244 302 Z" fill="#ffffff" fill-opacity="0.11"/>
+    <!-- Hinge detail -->
+    <rect x="116" y="160" width="32" height="16" rx="5" fill="#0f172a"/>
+    <circle cx="132" cy="168" r="2.5" fill="#94a3b8"/>
+  </g>
+
+  <!-- Right Lens & Frame -->
+  <g>
+    <path d="M526 178 C526 134, 568 116, 666 116 C774 116, 816 132, 816 166 C816 268, 770 330, 666 330 C570 330, 526 258, 526 178 Z"
+          fill="url(#lensRight)" stroke="url(#frameMetal)" stroke-width="15"/>
+    <!-- Inner cyan anti-reflective edge gleam -->
+    <path d="M541 180 C541 144, 580 129, 666 129 C764 129, 802 143, 802 170 C802 261, 761 316, 666 316 C579 316, 541 250, 541 180 Z"
+          stroke="#67e8f9" stroke-opacity="0.38" stroke-width="2.5"/>
+    <!-- Crisp diagonal glass reflections -->
+    <path d="M574 148 L652 128 L602 296 L552 252 Z" fill="url(#sheen)"/>
+    <path d="M686 128 L724 128 L662 308 L636 300 Z" fill="#ffffff" fill-opacity="0.11"/>
+    <!-- Hinge detail -->
+    <rect x="812" y="160" width="32" height="16" rx="5" fill="#0f172a"/>
+    <circle cx="828" cy="168" r="2.5" fill="#94a3b8"/>
+  </g>
+
+  <!-- Subtle nose pads -->
+  <ellipse cx="441" cy="242" rx="7" ry="12" transform="rotate(-18 441 242)" fill="#e2e8f0" fill-opacity="0.7" stroke="#64748b" stroke-width="1.5"/>
+  <ellipse cx="519" cy="242" rx="7" ry="12" transform="rotate(18 519 242)" fill="#e2e8f0" fill-opacity="0.7" stroke="#64748b" stroke-width="1.5"/>
+
+  <!-- Subtle rim specular highlights -->
+  <path d="M210 118 Q294 110 372 119" stroke="#e0f2fe" stroke-width="3" stroke-linecap="round" opacity="0.78" filter="url(#softGlow)"/>
+  <path d="M588 119 Q666 110 750 118" stroke="#e0f2fe" stroke-width="3" stroke-linecap="round" opacity="0.78" filter="url(#softGlow)"/>
+</svg>
