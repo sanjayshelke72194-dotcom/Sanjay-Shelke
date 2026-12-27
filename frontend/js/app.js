@@ -6,6 +6,8 @@
 const STORE_ADDRESS =
   "Lenscare, Near Chintamani Hospital, Balikashram Road, Ahilyanagar - 414001";
 
+const STORE_WHATSAPP_NUMBER = "919172736002";
+
 const DEFAULT_API_BASE = "https://lenscare-optical-api.onrender.com";
 
 function getInitialApiBase() {
@@ -620,7 +622,11 @@ function handleEyeTestSubmit(e) {
   if (note) lines.push(`Note: ${note}`);
   lines.push("", `Location: ${STORE_ADDRESS}`);
 
-  window.open(getWhatsAppBaseUrl(lines.join("\n")), "_blank", "noopener,noreferrer");
+  window.open(
+    `https://wa.me/${STORE_WHATSAPP_NUMBER}?text=${encodeURIComponent(lines.join("\n"))}`,
+    "_blank",
+    "noopener,noreferrer"
+  );
   closeEyeTestModal();
   showToast("Opening WhatsApp to confirm your eye test slot!", "success");
 }
