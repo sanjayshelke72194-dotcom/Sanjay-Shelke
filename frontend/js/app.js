@@ -583,14 +583,7 @@ function scrollToCatalog() {
 }
 
 function getWhatsAppBaseUrl(message) {
-  const rawPhone =
-    (state.settings && state.settings.shop_phone) ||
-    (state.storeInfo && state.storeInfo.shop_phone) ||
-    "";
-  let digits = rawPhone.replace(/\D/g, "");
-  if (digits.length === 10) digits = `91${digits}`;
-  const encoded = encodeURIComponent(message);
-  return digits ? `https://wa.me/${digits}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
+  return `https://wa.me/${STORE_WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
 }
 
 function openEyeTestModal() {
@@ -1821,27 +1814,17 @@ function buildOrderWhatsAppSummary(order) {
   return lines.join("\n");
 }
 
-function openFreeWhatsAppWithPdf(phone, message, pdfBlob = null, filename = "invoice.pdf") {
+function openFreeWhatsAppWithPdf(message, pdfBlob = null, filename = "invoice.pdf") {
   if (pdfBlob) {
     downloadBlob(pdfBlob, filename);
   }
-  const finalPhone = formatIndianWhatsAppPhone(phone);
-  const waUrl = finalPhone
-    ? `https://wa.me/${finalPhone}?text=${encodeURIComponent(message)}`
-    : `https://wa.me/?text=${encodeURIComponent(message)}`;
+  const waUrl = `https://wa.me/${STORE_WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
   window.open(waUrl, "_blank", "noopener,noreferrer");
-}
-
-function isWhatsAppNotConfiguredResponse(res, data) {
-  if (res.status === 503) return true;
-  if (data && data.configured === false) return true;
-  const detail = String((data && data.detail) || "");
-  return /WHATSAPP_ACCESS_TOKEN|not configured/i.test(detail);
 }
 
 async function sendInvoicePdfToWhatsApp(billId, invoiceNo, invoiceElementId = "printable-invoice", btn = null) {
   if (!billId) {
-    showToast("No bill selected to send.", "error");
+    showToast("No bill selected to share.", "error");
     return;
   }
 
@@ -1849,6 +1832,11 @@ async function sendInvoicePdfToWhatsApp(billId, invoiceNo, invoiceElementId = "p
     (state.currentBill && state.currentBill.id === billId ? state.currentBill : null) ||
     state.bills.find((b) => b.id === billId) ||
     null;
+
+  if (!bill) {
+    showToast("Could not load invoice details.", "error");
+    return;
+  }
 
   const originalHtml = btn ? btn.innerHTML : null;
   if (btn) {
@@ -1868,61 +1856,21 @@ async function sendInvoicePdfToWhatsApp(billId, invoiceNo, invoiceElementId = "p
         .from(el)
         .outputPdf("blob");
     }
-
-    if (pdfBlob) {
-      const formData = new FormData();
-      formData.append("pdf", pdfBlob, filename);
-
-      const res = await fetch(`${state.apiBase}/api/bills/${billId}/send-whatsapp`, {
-        method: "POST",
-        headers: getAuthHeaders(),
-        body: formData,
-      });
-
-      let data = null;
-      try {
-        data = await res.json();
-      } catch {
-        data = null;
-      }
-
-      if (res.ok && data && data.sent) {
-        showToast("PDF Bill sent to customer's WhatsApp!", "success");
-        return;
-      }
-
-      // Free fallback when Meta WhatsApp Cloud API credentials aren't configured
-      if (isWhatsAppNotConfiguredResponse(res, data) && bill) {
-        openFreeWhatsAppWithPdf(bill.phone, buildBillWhatsAppSummary(bill), pdfBlob, filename);
-        showToast("PDF downloaded — attach it in WhatsApp!", "success");
-        return;
-      }
-
-      throw new Error((data && data.detail) || `Backend returned HTTP ${res.status}`);
-    }
-
-    if (bill) {
-      openFreeWhatsAppWithPdf(bill.phone, buildBillWhatsAppSummary(bill), null, filename);
-      showToast("Opened WhatsApp with invoice summary!", "success");
-    } else {
-      throw new Error("Could not load invoice details.");
-    }
-  } catch (err) {
-    if (bill) {
-      openFreeWhatsAppWithPdf(bill.phone, buildBillWhatsAppSummary(bill), pdfBlob, filename);
-      showToast(
-        pdfBlob ? "PDF downloaded — attach it in WhatsApp!" : "Opened WhatsApp with invoice summary!",
-        "success"
-      );
-    } else {
-      showToast(`WhatsApp share failed: ${err.message}`, "error");
-    }
+  } catch {
+    pdfBlob = null;
   } finally {
     if (btn && originalHtml !== null) {
       btn.innerHTML = originalHtml;
       btn.disabled = false;
     }
   }
+
+  // Open free wa.me link directly (no Meta WhatsApp Cloud API call)
+  openFreeWhatsAppWithPdf(buildBillWhatsAppSummary(bill), pdfBlob, filename);
+  showToast(
+    pdfBlob ? "PDF downloaded — attach it in WhatsApp!" : "Opened WhatsApp with invoice summary!",
+    "success"
+  );
 }
 
 async function prepareAndSendBillPdf(bill, btn = null) {
@@ -2589,21 +2537,23 @@ async function updateOrderStatus(orderId, newStatus, btn = null) {
 
 function showOrderStatusAlertToast(order, newStatus) {
   const label = newStatus === "Completed" ? "Order Complete ✓" : newStatus;
-  if (!order || !order.phone) {
+  if (!order) {
     showToast(`Order status updated to ${label}`, "success");
     return;
   }
 
-  let digits = String(order.phone || "").replace(/\D/g, "");
-  if (digits.length === 10) digits = `91${digits}`;
-
-  const msg =
+  const lines = [
+    `*LENSCARE Optical — Order Update*`,
+    `Order: #ORD-${order.id}`,
+    `Customer: ${order.customer_name}`,
+    `Phone: ${order.phone || "N/A"}`,
+    `Status: ${label}`,
+    "",
     newStatus === "Completed"
-      ? `Hello ${order.customer_name}, your LENSCARE Optical order #ORD-${order.id} has been delivered and marked Order Complete ✓! Thank you for choosing us.`
-      : `Hello ${order.customer_name}, your LENSCARE Optical order #ORD-${order.id} has been Shipped!`;
-  const waUrl = digits
-    ? `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`
-    : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+      ? `Your LENSCARE Optical order #ORD-${order.id} has been delivered and marked Order Complete ✓!`
+      : `Your LENSCARE Optical order #ORD-${order.id} has been Shipped!`,
+  ];
+  const waUrl = `https://wa.me/${STORE_WHATSAPP_NUMBER}?text=${encodeURIComponent(lines.join("\n"))}`;
 
   const container = $("toast-container");
   const el = document.createElement("div");
@@ -2896,6 +2846,16 @@ async function sendOrderPdfToWhatsApp(orderId, btn = null, { isAuto = false } = 
     state.orders.find((o) => o.id === orderId) ||
     null;
 
+  if (isAuto) {
+    showToast(`Order #ORD-${orderId} confirmed! Tap Download PDF or Send on WhatsApp.`, "success");
+    return;
+  }
+
+  if (!order) {
+    showToast("Could not load order details.", "error");
+    return;
+  }
+
   const targetBtn = btn || $("order-bill-wa-btn");
   const originalHtml = targetBtn ? targetBtn.innerHTML : null;
   if (targetBtn) {
@@ -2915,64 +2875,21 @@ async function sendOrderPdfToWhatsApp(orderId, btn = null, { isAuto = false } = 
         .from(el)
         .outputPdf("blob");
     }
-
-    if (pdfBlob) {
-      const formData = new FormData();
-      formData.append("pdf", pdfBlob, filename);
-
-      const res = await fetch(`${state.apiBase}/api/orders/${orderId}/send-whatsapp`, {
-        method: "POST",
-        headers: getAuthHeaders(),
-        body: formData,
-      });
-
-      let data = null;
-      try {
-        data = await res.json();
-      } catch {
-        data = null;
-      }
-
-      if (res.ok && data && data.sent) {
-        showToast(`Order #ORD-${orderId} PDF sent to customer's WhatsApp!`, "success");
-        return;
-      }
-
-      if (isWhatsAppNotConfiguredResponse(res, data)) {
-        if (isAuto) {
-          showToast("Order confirmed! Tap Download PDF or Send on WhatsApp anytime.", "info");
-          return;
-        }
-        if (order) {
-          openFreeWhatsAppWithPdf(order.phone, buildOrderWhatsAppSummary(order), pdfBlob, filename);
-          showToast("PDF downloaded — attach it in WhatsApp!", "success");
-          return;
-        }
-      }
-
-      throw new Error((data && data.detail) || `Backend returned HTTP ${res.status}`);
-    }
-
-    if (!isAuto && order) {
-      openFreeWhatsAppWithPdf(order.phone, buildOrderWhatsAppSummary(order), null, filename);
-      showToast("Opened WhatsApp with order summary!", "success");
-    }
-  } catch (err) {
-    if (!isAuto && order) {
-      openFreeWhatsAppWithPdf(order.phone, buildOrderWhatsAppSummary(order), pdfBlob, filename);
-      showToast(
-        pdfBlob ? "PDF downloaded — attach it in WhatsApp!" : "Opened WhatsApp with order summary!",
-        "success"
-      );
-    } else if (!isAuto) {
-      showToast(`WhatsApp share failed: ${err.message}`, "error");
-    }
+  } catch {
+    pdfBlob = null;
   } finally {
     if (targetBtn && originalHtml !== null) {
       targetBtn.innerHTML = originalHtml;
       targetBtn.disabled = false;
     }
   }
+
+  // Open free wa.me link directly (no Meta WhatsApp Cloud API call)
+  openFreeWhatsAppWithPdf(buildOrderWhatsAppSummary(order), pdfBlob, filename);
+  showToast(
+    pdfBlob ? "PDF downloaded — attach it in WhatsApp!" : "Opened WhatsApp with order summary!",
+    "success"
+  );
 }
 
 function sendCurrentOrderPdfToWhatsApp() {
