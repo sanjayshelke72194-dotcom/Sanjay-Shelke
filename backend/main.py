@@ -14,7 +14,7 @@ from sqlalchemy import func, inspect, text
 from sqlalchemy.orm import Session, joinedload
 
 from auth import authenticate_owner, create_access_token, require_owner
-from database import Base, SessionLocal, engine, get_db
+from database import DB_BACKEND, Base, SessionLocal, engine, get_db
 from models import Bill, BillPayment, Order, Prescription, Product, ProductReview, Settings
 from schemas import (
     BillCreate,
@@ -331,7 +331,7 @@ def read_root():
 
 @app.get("/health", tags=["General"])
 def health_check():
-    return {"status": "healthy"}
+    return {"status": "healthy", "database": DB_BACKEND}
 
 
 # ---------------------------------------------------------------------------
