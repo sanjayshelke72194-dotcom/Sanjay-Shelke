@@ -19,7 +19,7 @@ class Product(Base):
     shape = Column(String(100), nullable=True)
     price = Column(Float, nullable=False)
     stock = Column(Integer, nullable=False, default=0)
-    image_url = Column(String(500), nullable=True)
+    image_url = Column(Text, nullable=True)
     images = Column(Text, nullable=True, default="[]")
     created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
 

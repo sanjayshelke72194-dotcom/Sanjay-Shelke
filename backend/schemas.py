@@ -18,7 +18,7 @@ class ProductBase(BaseModel):
     shape: Optional[str] = Field(default=None, max_length=100)
     price: float = Field(..., ge=0)
     stock: int = Field(default=0, ge=0)
-    image_url: Optional[str] = Field(default=None, max_length=500)
+    image_url: Optional[str] = Field(default=None)
     images: Optional[list[str]] = Field(default=None)
 
 
@@ -32,7 +32,7 @@ class ProductUpdate(BaseModel):
     shape: Optional[str] = Field(default=None, max_length=100)
     price: Optional[float] = Field(default=None, ge=0)
     stock: Optional[int] = Field(default=None, ge=0)
-    image_url: Optional[str] = Field(default=None, max_length=500)
+    image_url: Optional[str] = Field(default=None)
     images: Optional[list[str]] = Field(default=None)
 
 

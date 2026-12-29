@@ -1,4 +1,5 @@
 import base64
+from io import BytesIO
 import json
 import os
 import re
@@ -6,6 +7,8 @@ import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import List, Optional
+
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -61,19 +64,26 @@ STORE_INFO = {
 UPLOADS_DIR = Path(__file__).resolve().parent / "uploads"
 UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
-MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MB
+MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MB raw upload limit
 MAX_PRODUCT_IMAGES = 5
+PRODUCT_IMAGE_MAX_DIM = 1000
+PRODUCT_IMAGE_QUALITY = 80
 
 
 def _ensure_product_images_column() -> None:
-    """Safely migrate existing products table to include the JSON `images` column."""
+    """Safely migrate existing products table for persistent DB-backed images."""
     insp = inspect(engine)
     if "products" not in insp.get_table_names():
         return
-    columns = {c["name"] for c in insp.get_columns("products")}
-    if "images" not in columns:
-        with engine.begin() as conn:
+    columns = {c["name"]: c for c in insp.get_columns("products")}
+    with engine.begin() as conn:
+        if "images" not in columns:
             conn.execute(text("ALTER TABLE products ADD COLUMN images TEXT DEFAULT '[]'"))
+        # Upgrade products.image_url from VARCHAR(500) -> TEXT on PostgreSQL so data URIs fit
+        if engine.dialect.name == "postgresql" and "image_url" in columns:
+            col_type = str(columns["image_url"]["type"]).upper()
+            if "TEXT" not in col_type:
+                conn.execute(text("ALTER TABLE products ALTER COLUMN image_url TYPE TEXT"))
 
 
 def _backfill_product_images(db: Session) -> None:
@@ -114,7 +124,55 @@ def _normalize_images_list(images: Optional[list[str]], fallback_url: Optional[s
     return result
 
 
-async def _save_validated_image(file: UploadFile) -> tuple[str, str]:
+def _compress_image_to_data_url(
+    data: bytes,
+    original_name: str,
+    max_dim: int = PRODUCT_IMAGE_MAX_DIM,
+    quality: int = PRODUCT_IMAGE_QUALITY,
+) -> tuple[str, str, int]:
+    """Resize and compress an image to a lightweight persistent WebP data URI."""
+    try:
+        with Image.open(BytesIO(data)) as raw_img:
+            img = ImageOps.exif_transpose(raw_img)
+            # Preserve alpha channel for transparent PNG/WebP; flatten everything else to RGB
+            has_alpha = img.mode in ("RGBA", "LA") or (
+                img.mode == "P" and "transparency" in img.info
+            )
+            img = img.convert("RGBA" if has_alpha else "RGB")
+
+            if img.width > max_dim or img.height > max_dim:
+                img.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
+
+            buf = BytesIO()
+            try:
+                img.save(buf, format="WEBP", quality=quality, method=6)
+                mime = "image/webp"
+                ext = ".webp"
+            except Exception:
+                # Fallback to JPEG if WebP encoding is unavailable in any environment
+                buf = BytesIO()
+                if img.mode == "RGBA":
+                    bg = Image.new("RGB", img.size, (255, 255, 255))
+                    bg.paste(img, mask=img.split()[-1])
+                    img = bg
+                elif img.mode != "RGB":
+                    img = img.convert("RGB")
+                img.save(buf, format="JPEG", quality=quality, optimize=True)
+                mime = "image/jpeg"
+                ext = ".jpg"
+
+            out_bytes = buf.getvalue()
+    except (UnidentifiedImageError, OSError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"File '{original_name}' is not a valid image.",
+        ) from exc
+
+    b64 = base64.b64encode(out_bytes).decode("ascii")
+    return f"{uuid.uuid4().hex}{ext}", f"data:{mime};base64,{b64}", len(out_bytes)
+
+
+async def _encode_product_image(file: UploadFile) -> tuple[str, str, int]:
     original_name = Path(file.filename or "").name
     ext = Path(original_name).suffix.lower()
     if ext not in ALLOWED_IMAGE_EXTENSIONS:
@@ -142,13 +200,7 @@ async def _save_validated_image(file: UploadFile) -> tuple[str, str]:
             detail=f"Image '{original_name}' exceeds 5 MB limit.",
         )
 
-    filename = f"{uuid.uuid4().hex}{ext}"
-    dest_path = (UPLOADS_DIR / filename).resolve()
-    if dest_path.parent != UPLOADS_DIR.resolve():
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid file path.")
-
-    dest_path.write_bytes(data)
-    return filename, f"/uploads/{filename}"
+    return _compress_image_to_data_url(data, original_name)
 
 
 def _ensure_settings_starting_price_column() -> None:
@@ -514,9 +566,9 @@ async def upload_product_image(
     file: UploadFile = File(...),
     _: dict = Depends(require_owner),
 ):
-    """Owner-only single product photo upload saved under backend/uploads/."""
-    filename, image_url = await _save_validated_image(file)
-    return {"filename": filename, "image_url": image_url}
+    """Owner-only single product photo upload compressed to a persistent DB-ready data URI."""
+    filename, image_url, size_bytes = await _encode_product_image(file)
+    return {"filename": filename, "image_url": image_url, "size_bytes": size_bytes}
 
 
 @app.post(
@@ -527,7 +579,7 @@ async def upload_product_images(
     files: List[UploadFile] = File(...),
     _: dict = Depends(require_owner),
 ):
-    """Owner-only multi-image upload (max 5 images) saved under backend/uploads/."""
+    """Owner-only multi-image upload (max 5) compressed to persistent DB-ready data URIs."""
     if not files:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -540,11 +592,13 @@ async def upload_product_images(
         )
 
     urls: list[str] = []
+    sizes: list[int] = []
     for f in files:
-        _, image_url = await _save_validated_image(f)
+        _, image_url, size_bytes = await _encode_product_image(f)
         urls.append(image_url)
+        sizes.append(size_bytes)
 
-    return {"image_urls": urls}
+    return {"image_urls": urls, "sizes_bytes": sizes}
 
 
 @app.post(

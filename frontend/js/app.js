@@ -3457,6 +3457,10 @@ async function handleProductImagesUpload(e) {
     }
 
     const uploadedUrls = Array.isArray(data.image_urls) ? data.image_urls : [];
+    const totalBytes = Array.isArray(data.sizes_bytes)
+      ? data.sizes_bytes.reduce((sum, n) => sum + Number(n || 0), 0)
+      : 0;
+    const sizeNote = totalBytes > 0 ? ` (${Math.max(1, Math.round(totalBytes / 1024))} KB optimized)` : "";
     uploadedUrls.forEach((u) => {
       if (state.modalImages.length < MAX_PRODUCT_IMAGES && !state.modalImages.includes(u)) {
         state.modalImages.push(u);
@@ -3464,8 +3468,8 @@ async function handleProductImagesUpload(e) {
     });
 
     renderModalImagesGrid();
-    if (statusEl) statusEl.textContent = `Uploaded ${uploadedUrls.length} image(s)`;
-    showToast(`Uploaded ${uploadedUrls.length} image(s)!`, "success");
+    if (statusEl) statusEl.textContent = `Uploaded ${uploadedUrls.length} image(s)${sizeNote}`;
+    showToast(`Uploaded ${uploadedUrls.length} image(s)${sizeNote}!`, "success");
   } catch (err) {
     if (statusEl) statusEl.textContent = "Upload failed";
     showToast(`Image upload failed: ${err.message}`, "error");
@@ -3481,7 +3485,7 @@ function openProductModal(productId = null) {
   }
   $("product-form").reset();
   const statusEl = $("prod-upload-status");
-  if (statusEl) statusEl.textContent = "JPG, PNG, WEBP (max 5 MB each)";
+  if (statusEl) statusEl.textContent = "JPG, PNG, WEBP (auto-compressed, saved permanently)";
 
   if (productId) {
     const p = state.products.find((item) => item.id === productId);
