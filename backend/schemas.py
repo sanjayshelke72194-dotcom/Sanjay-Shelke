@@ -329,3 +329,28 @@ class LensTypeOut(LensTypeBase):
     id: int
 
     model_config = ConfigDict(from_attributes=True)
+
+
+# ---------------------------------------------------------------------------
+# Promo Posters (Storefront advertisement carousel)
+# ---------------------------------------------------------------------------
+class PromoPosterUpdate(BaseModel):
+    title: Optional[str] = Field(default=None, max_length=200)
+    image_url: Optional[str] = None
+    badge_text: Optional[str] = Field(default=None, max_length=80)
+    subtitle: Optional[str] = Field(default=None, max_length=300)
+    is_active: Optional[bool] = None
+    sort_order: Optional[int] = None
+
+
+class PromoPosterOut(BaseModel):
+    id: int
+    title: Optional[str] = None
+    image_url: str
+    badge_text: Optional[str] = None
+    subtitle: Optional[str] = None
+    is_active: bool = True
+    sort_order: int = 0
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)

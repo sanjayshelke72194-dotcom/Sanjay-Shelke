@@ -169,3 +169,17 @@ class LensType(Base):
     price = Column(Float, nullable=False, default=0.0)
     is_active = Column(Boolean, nullable=False, default=True)
     sort_order = Column(Integer, nullable=False, default=0)
+
+
+class PromoPoster(Base):
+    __tablename__ = "promo_posters"
+
+    id = Column(Integer, primary_key=True, index=True)
+    title = Column(String(200), nullable=True)
+    # Stores external HTTPS URL or persistent base64 data URI inside PostgreSQL/SQLite
+    image_url = Column(Text, nullable=False)
+    badge_text = Column(String(80), nullable=True)
+    subtitle = Column(String(300), nullable=True)
+    is_active = Column(Boolean, nullable=False, default=True)
+    sort_order = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)

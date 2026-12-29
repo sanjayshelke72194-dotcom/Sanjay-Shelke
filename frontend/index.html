@@ -283,6 +283,28 @@
           </div>
         </div>
 
+        <!-- Dynamic Shop Advertisement / Promo Posters Slider (hidden if empty) -->
+        <div id="promo-posters-section" class="hidden space-y-3" aria-label="Promotional Offers">
+          <div id="promo-carousel" class="promo-carousel glass-card-strong overflow-hidden relative">
+            <div id="promo-track" class="promo-track"></div>
+            <button
+              type="button"
+              id="promo-prev-btn"
+              class="hidden gallery-arrow left-3"
+              onclick="stepPromoPoster(-1)"
+              aria-label="Previous poster"
+            >‹</button>
+            <button
+              type="button"
+              id="promo-next-btn"
+              class="hidden gallery-arrow right-3"
+              onclick="stepPromoPoster(1)"
+              aria-label="Next poster"
+            >›</button>
+            <div id="promo-dots" class="hidden card-dots"></div>
+          </div>
+        </div>
+
         <!-- Filters & Search -->
         <div id="storefront-catalog" class="scroll-mt-28 glass-card p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div id="storefront-categories" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 md:pb-0">
@@ -768,6 +790,33 @@
                   </tr>
                 </thead>
                 <tbody id="lens-types-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <!-- Promo Posters Management (Owner-only) -->
+        <div class="pt-4 space-y-4">
+          <div class="flex flex-wrap items-end justify-between gap-3 min-w-0">
+            <div class="min-w-0">
+              <h3 class="font-display font-bold text-xl sm:text-2xl tracking-tight">Promo Posters</h3>
+              <p class="text-sm text-secondary">Upload offer banners &amp; shop advertisements shown directly below the hero poster. Saved permanently in the database.</p>
+            </div>
+            <button type="button" class="btn-primary !py-2 !px-4 !text-xs" onclick="openPromoPosterModal()">+ Add Poster</button>
+          </div>
+
+          <div class="glass-card overflow-hidden">
+            <div class="table-scroll">
+              <table class="glass-table min-w-[660px]">
+                <thead>
+                  <tr>
+                    <th>Order</th>
+                    <th>Poster</th>
+                    <th>Badge / Subtitle</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="promo-posters-table-body"></tbody>
               </table>
             </div>
           </div>
@@ -1515,6 +1564,87 @@
         <button type="submit" id="lt-submit-btn" class="btn-primary">Save Lens Type</button>
       </div>
     </form>
+  </div>
+
+  <!-- ====================================================================
+       PROMO POSTER ADD / EDIT MODAL (Owner-only)
+       ==================================================================== -->
+  <div id="promo-poster-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 no-print">
+    <div class="absolute inset-0 overlay-backdrop" onclick="closePromoPosterModal()"></div>
+    <form id="promo-poster-form" class="relative z-10 w-full max-w-lg max-h-[92vh] overflow-y-auto glass-card-strong p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="promo-poster-modal-title" class="font-display font-bold text-lg">Add Promo Poster</h3>
+        <button type="button" class="btn-glass !p-2" onclick="closePromoPosterModal()" aria-label="Close">✕</button>
+      </div>
+      <input type="hidden" id="pp-id" />
+      <div class="space-y-3">
+        <!-- Poster Image Preview + Upload or URL -->
+        <div class="space-y-2">
+          <label class="block text-xs font-medium text-secondary">Poster Image *</label>
+          <div class="rounded-2xl overflow-hidden border glass-divider bg-slate-100/50 dark:bg-slate-900/50 aspect-[16/7] flex items-center justify-center">
+            <img id="pp-preview" src="https://placehold.co/800x350/e0f2fe/0f172a?text=Poster+Preview" alt="Poster Preview" class="w-full h-full object-cover" />
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="btn-glass !py-1.5 !px-3.5 !text-xs cursor-pointer">
+              <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5M12 3v12"/></svg>
+              <span>Upload Poster</span>
+              <input type="file" id="pp-file" accept="image/jpeg,image/png,image/webp" class="sr-only" />
+            </label>
+            <span id="pp-file-name" class="text-[11px] text-muted">JPG, PNG, WEBP (max 4 MB)</span>
+          </div>
+          <input type="text" id="pp-image-url" class="glass-input glass-input-sm" placeholder="Or paste image URL (https://...)" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="pp-title" class="block text-xs font-medium text-secondary mb-1">Title (Optional)</label>
+            <input type="text" id="pp-title" class="glass-input" maxlength="200" placeholder="e.g. Diwali Flat 30% Off" />
+          </div>
+          <div>
+            <label for="pp-badge" class="block text-xs font-medium text-secondary mb-1">Badge Text (Optional)</label>
+            <input type="text" id="pp-badge" class="glass-input" maxlength="80" placeholder="e.g. FESTIVE OFFER" />
+          </div>
+        </div>
+        <div>
+          <label for="pp-subtitle" class="block text-xs font-medium text-secondary mb-1">Subtitle (Optional)</label>
+          <input type="text" id="pp-subtitle" class="glass-input" maxlength="300" placeholder="e.g. Free Blue-Cut upgrade on all titanium frames" />
+        </div>
+        <div class="grid grid-cols-2 gap-3 items-center">
+          <div>
+            <label for="pp-order" class="block text-xs font-medium text-secondary mb-1">Sort Order</label>
+            <input type="number" id="pp-order" class="glass-input tabular-nums" step="1" value="1" />
+          </div>
+          <label class="flex items-center gap-2 text-xs font-medium text-secondary cursor-pointer pt-5">
+            <input type="checkbox" id="pp-active" class="w-4 h-4 accent-cyan-500 rounded" checked />
+            <span>Active on Storefront</span>
+          </label>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2.5 pt-2">
+        <button type="button" class="btn-glass" onclick="closePromoPosterModal()">Cancel</button>
+        <button type="submit" id="pp-submit-btn" class="btn-primary">Save Poster</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ====================================================================
+       PROMO POSTER FULL-VIEW LIGHTBOX MODAL
+       ==================================================================== -->
+  <div id="poster-lightbox-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 no-print">
+    <div class="absolute inset-0 overlay-backdrop" onclick="closePosterLightbox()"></div>
+    <div class="relative z-10 w-full max-w-4xl max-h-[92vh] overflow-y-auto glass-card-strong p-3 sm:p-4 space-y-3">
+      <div class="flex items-center justify-between gap-3 px-1">
+        <div class="min-w-0">
+          <div id="lightbox-badge" class="hidden inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-gradient-to-r from-sky-500 to-cyan-400 text-white mb-1"></div>
+          <h3 id="lightbox-title" class="font-display font-bold text-base sm:text-lg leading-snug"></h3>
+          <p id="lightbox-subtitle" class="text-xs sm:text-sm text-secondary"></p>
+        </div>
+        <button type="button" class="btn-glass !p-2 shrink-0" onclick="closePosterLightbox()" aria-label="Close">✕</button>
+      </div>
+      <div class="rounded-2xl overflow-hidden bg-black/5 dark:bg-black/30">
+        <img id="lightbox-img" src="" alt="Promo Poster" class="w-full max-h-[75vh] object-contain mx-auto block" />
+      </div>
+    </div>
   </div>
 
   <!-- Toast Container -->

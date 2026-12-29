@@ -1,3 +1,4 @@
+import base64
 import json
 import os
 import re
@@ -6,7 +7,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import List, Optional
 
-from fastapi import Depends, FastAPI, File, HTTPException, Query, UploadFile, status
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -15,7 +16,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from auth import authenticate_owner, create_access_token, require_owner
 from database import DB_BACKEND, Base, SessionLocal, engine, get_db
-from models import Bill, BillPayment, LensType, Order, Prescription, Product, ProductReview, Settings
+from models import Bill, BillPayment, LensType, Order, Prescription, Product, ProductReview, PromoPoster, Settings
 from schemas import (
     BillCreate,
     BillOut,
@@ -38,6 +39,8 @@ from schemas import (
     ProductReviewOut,
     ProductReviewsResponse,
     ProductUpdate,
+    PromoPosterOut,
+    PromoPosterUpdate,
     SettingsOut,
     SettingsUpdate,
 )
@@ -1262,6 +1265,147 @@ def delete_lens_type(
     db.delete(lens)
     db.commit()
     return {"deleted": True, "id": lens_type_id, "message": f"Lens type '{name}' deleted."}
+
+
+# ---------------------------------------------------------------------------
+# Promo Posters (Storefront advertisement carousel — persisted in DB)
+# ---------------------------------------------------------------------------
+MAX_POSTER_BYTES = 4 * 1024 * 1024  # 4 MB
+POSTER_MIME_BY_EXT = {
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".webp": "image/webp",
+}
+
+
+async def _encode_poster_to_data_url(file: UploadFile) -> str:
+    original_name = Path(file.filename or "").name
+    ext = Path(original_name).suffix.lower()
+    if ext not in POSTER_MIME_BY_EXT:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unsupported poster format '{ext or original_name}'. Allowed: JPG, JPEG, PNG, WEBP.",
+        )
+
+    content_type = (file.content_type or "").lower()
+    if content_type and not content_type.startswith("image/"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Uploaded file must be an image.",
+        )
+
+    data = await file.read()
+    if not data:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Poster image file is empty.")
+    if len(data) > MAX_POSTER_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Poster image exceeds 4 MB limit.",
+        )
+
+    mime = POSTER_MIME_BY_EXT[ext]
+    b64 = base64.b64encode(data).decode("ascii")
+    return f"data:{mime};base64,{b64}"
+
+
+@app.get("/api/posters", response_model=List[PromoPosterOut], tags=["Promo Posters"])
+def list_promo_posters(
+    include_inactive: bool = Query(default=False),
+    db: Session = Depends(get_db),
+):
+    query = db.query(PromoPoster)
+    if not include_inactive:
+        query = query.filter(PromoPoster.is_active.is_(True))
+    return query.order_by(PromoPoster.sort_order.asc(), PromoPoster.id.desc()).all()
+
+
+@app.post(
+    "/api/posters",
+    response_model=PromoPosterOut,
+    status_code=status.HTTP_201_CREATED,
+    tags=["Promo Posters"],
+)
+async def create_promo_poster(
+    title: Optional[str] = Form(default=None),
+    badge_text: Optional[str] = Form(default=None),
+    subtitle: Optional[str] = Form(default=None),
+    image_url: Optional[str] = Form(default=None),
+    sort_order: int = Form(default=0),
+    is_active: bool = Form(default=True),
+    file: Optional[UploadFile] = File(default=None),
+    db: Session = Depends(get_db),
+    _: dict = Depends(require_owner),
+):
+    """Owner-only poster create. Uploads are stored as base64 data URIs in DB to survive Render restarts."""
+    final_image_url: Optional[str] = None
+    if file is not None and file.filename:
+        final_image_url = await _encode_poster_to_data_url(file)
+    elif image_url and image_url.strip():
+        final_image_url = image_url.strip()
+
+    if not final_image_url:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please upload a poster image file or paste an image URL.",
+        )
+
+    poster = PromoPoster(
+        title=(title or "").strip() or None,
+        badge_text=(badge_text or "").strip() or None,
+        subtitle=(subtitle or "").strip() or None,
+        image_url=final_image_url,
+        sort_order=sort_order,
+        is_active=is_active,
+    )
+    db.add(poster)
+    db.commit()
+    db.refresh(poster)
+    return poster
+
+
+@app.put("/api/posters/{poster_id}", response_model=PromoPosterOut, tags=["Promo Posters"])
+@app.patch("/api/posters/{poster_id}", response_model=PromoPosterOut, tags=["Promo Posters"])
+def update_promo_poster(
+    poster_id: int,
+    payload: PromoPosterUpdate,
+    db: Session = Depends(get_db),
+    _: dict = Depends(require_owner),
+):
+    poster = db.query(PromoPoster).filter(PromoPoster.id == poster_id).first()
+    if not poster:
+        raise HTTPException(status_code=404, detail="Promo poster not found")
+
+    updates = payload.model_dump(exclude_unset=True)
+    for str_field in ("title", "badge_text", "subtitle"):
+        if str_field in updates:
+            updates[str_field] = (updates[str_field] or "").strip() or None
+    if "image_url" in updates:
+        cleaned_url = (updates["image_url"] or "").strip()
+        if not cleaned_url:
+            raise HTTPException(status_code=400, detail="image_url cannot be empty.")
+        updates["image_url"] = cleaned_url
+
+    for field, value in updates.items():
+        setattr(poster, field, value)
+
+    db.commit()
+    db.refresh(poster)
+    return poster
+
+
+@app.delete("/api/posters/{poster_id}", tags=["Promo Posters"])
+def delete_promo_poster(
+    poster_id: int,
+    db: Session = Depends(get_db),
+    _: dict = Depends(require_owner),
+):
+    poster = db.query(PromoPoster).filter(PromoPoster.id == poster_id).first()
+    if not poster:
+        raise HTTPException(status_code=404, detail="Promo poster not found")
+    db.delete(poster)
+    db.commit()
+    return {"deleted": True, "id": poster_id, "message": "Promo poster deleted successfully."}
 
 
 # ---------------------------------------------------------------------------

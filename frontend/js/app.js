@@ -45,6 +45,10 @@ const state = {
   productsLoadError: "",
   lensTypes: [],
   lensTypesAdmin: [],
+  posters: [],
+  postersAdmin: [],
+  promoIdx: 0,
+  promoTimer: null,
   modalImages: [],
   cardImageIdx: {},
   lensGalleryImages: [],
@@ -316,6 +320,7 @@ async function handleLoginSubmit(e) {
       loadOrders(),
       loadSettings(),
       loadLensTypes({ includeInactive: true }),
+      loadPromoPosters({ includeInactive: true }),
     ]);
     renderInventory();
     renderPosProductSelect();
@@ -375,8 +380,10 @@ function switchTab(tab) {
   } else if (target === "inventory" && isOwnerLoggedIn()) {
     renderInventory();
     renderLensTypesTable();
+    renderPromoPostersTable();
     loadProducts().catch((err) => showToast(`Failed to refresh inventory: ${err.message}`, "error"));
     loadLensTypes({ includeInactive: true });
+    loadPromoPosters({ includeInactive: true });
   } else if (target === "pos" && isOwnerLoggedIn()) {
     renderPosProductSelect();
     loadProducts().catch((err) => showToast(`Failed to refresh products: ${err.message}`, "error"));
@@ -600,11 +607,12 @@ async function bootstrapApp() {
   pingBackendHealth();
 
   try {
-    // Load products with skeleton + cold-start retry, plus public store info & lens types
+    // Load products with skeleton + cold-start retry, plus public store info, lens types & promo posters
     await Promise.all([
       loadProducts({ showSkeleton: true }),
       loadPublicStoreInfo(),
       loadLensTypes({ includeInactive: isOwnerLoggedIn() }),
+      loadPromoPosters({ includeInactive: isOwnerLoggedIn() }),
     ]);
 
     if (state.authToken) {
@@ -617,6 +625,7 @@ async function bootstrapApp() {
           loadOrders(),
           loadSettings(),
           loadLensTypes({ includeInactive: true }),
+          loadPromoPosters({ includeInactive: true }),
         ]);
         renderInventory();
         renderPosProductSelect();
@@ -3616,6 +3625,338 @@ async function deleteLensType(lensTypeId) {
 }
 
 // ---------------------------------------------------------------------------
+// Dynamic Promo Posters (Storefront Carousel + Lightbox + Owner CRUD)
+// ---------------------------------------------------------------------------
+async function loadPromoPosters({ includeInactive = false } = {}) {
+  try {
+    const data = await apiFetchWithRetry("/api/posters", { retries: 3, timeoutMs: 12000 });
+    state.posters = Array.isArray(data) ? data : [];
+  } catch {
+    state.posters = state.posters || [];
+  }
+  renderPromoPostersCarousel();
+
+  if (includeInactive && isOwnerLoggedIn()) {
+    try {
+      state.postersAdmin = await apiFetch("/api/posters?include_inactive=true");
+    } catch {
+      state.postersAdmin = state.posters.slice();
+    }
+    renderPromoPostersTable();
+  }
+}
+
+function stopPromoAutoSlide() {
+  if (state.promoTimer) {
+    clearInterval(state.promoTimer);
+    state.promoTimer = null;
+  }
+}
+
+function startPromoAutoSlide() {
+  stopPromoAutoSlide();
+  if (state.posters.length <= 1) return;
+  state.promoTimer = setInterval(() => {
+    stepPromoPoster(1);
+  }, 5500);
+}
+
+function renderPromoPostersCarousel() {
+  const section = $("promo-posters-section");
+  const track = $("promo-track");
+  const prevBtn = $("promo-prev-btn");
+  const nextBtn = $("promo-next-btn");
+  const dotsEl = $("promo-dots");
+  if (!section || !track) return;
+
+  stopPromoAutoSlide();
+  if (!state.posters.length) {
+    section.classList.add("hidden");
+    track.innerHTML = "";
+    return;
+  }
+
+  section.classList.remove("hidden");
+  state.promoIdx = Math.min(state.promoIdx, state.posters.length - 1);
+
+  track.innerHTML = state.posters
+    .map((p, idx) => {
+      const img = resolveImageUrl(p.image_url, p.title || "Offer");
+      const hasOverlay = Boolean(p.title || p.subtitle);
+      return `
+        <div class="promo-slide" onclick="openPosterLightbox(${idx})">
+          <img src="${escapeHtml(img)}" alt="${escapeHtml(p.title || "LENSCARE Optical Offer")}" loading="lazy" />
+          ${p.badge_text ? `<span class="promo-badge">${escapeHtml(p.badge_text)}</span>` : ""}
+          ${
+            hasOverlay
+              ? `<div class="promo-overlay">
+                   ${p.title ? `<div class="font-display font-bold text-base sm:text-xl leading-snug">${escapeHtml(p.title)}</div>` : ""}
+                   ${p.subtitle ? `<div class="text-xs sm:text-sm text-white/90 mt-0.5 line-clamp-2">${escapeHtml(p.subtitle)}</div>` : ""}
+                 </div>`
+              : ""
+          }
+        </div>`;
+    })
+    .join("");
+
+  const hasMultiple = state.posters.length > 1;
+  prevBtn.classList.toggle("hidden", !hasMultiple);
+  nextBtn.classList.toggle("hidden", !hasMultiple);
+  dotsEl.classList.toggle("hidden", !hasMultiple);
+
+  if (hasMultiple) {
+    dotsEl.innerHTML = state.posters
+      .map(
+        (_, i) =>
+          `<button type="button" class="card-dot ${i === state.promoIdx ? "active" : ""}" onclick="goToPromoPoster(${i})" aria-label="Show poster ${i + 1}"></button>`
+      )
+      .join("");
+  } else {
+    dotsEl.innerHTML = "";
+  }
+
+  applyPromoTransform();
+  startPromoAutoSlide();
+}
+
+function applyPromoTransform() {
+  const track = $("promo-track");
+  if (!track) return;
+  track.style.transform = `translateX(-${state.promoIdx * 100}%)`;
+  document.querySelectorAll("#promo-dots .card-dot").forEach((dot, i) => {
+    dot.classList.toggle("active", i === state.promoIdx);
+  });
+}
+
+function goToPromoPoster(index) {
+  if (!state.posters.length) return;
+  state.promoIdx = ((index % state.posters.length) + state.posters.length) % state.posters.length;
+  applyPromoTransform();
+  startPromoAutoSlide();
+}
+
+function stepPromoPoster(delta) {
+  goToPromoPoster(state.promoIdx + delta);
+}
+
+function openPosterLightbox(index) {
+  const poster = state.posters[index];
+  if (!poster) return;
+  const badge = $("lightbox-badge");
+  const title = $("lightbox-title");
+  const subtitle = $("lightbox-subtitle");
+
+  if (poster.badge_text) {
+    badge.textContent = poster.badge_text;
+    badge.classList.remove("hidden");
+  } else {
+    badge.classList.add("hidden");
+  }
+  title.textContent = poster.title || "LENSCARE Optical Offer";
+  subtitle.textContent = poster.subtitle || "";
+  $("lightbox-img").src = resolveImageUrl(poster.image_url, poster.title || "Offer");
+  $("poster-lightbox-modal").classList.remove("hidden");
+  stopPromoAutoSlide();
+}
+
+function closePosterLightbox() {
+  $("poster-lightbox-modal").classList.add("hidden");
+  startPromoAutoSlide();
+}
+
+function renderPromoPostersTable() {
+  const tbody = $("promo-posters-table-body");
+  if (!tbody) return;
+  const list = Array.isArray(state.postersAdmin) && state.postersAdmin.length
+    ? state.postersAdmin
+    : state.posters;
+
+  if (!list.length) {
+    tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-8">No promo posters uploaded yet. Click "+ Add Poster" to showcase an offer!</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = list
+    .map(
+      (p) => `
+      <tr>
+        <td class="tabular-nums text-xs text-muted">${p.sort_order ?? 0}</td>
+        <td>
+          <div class="flex items-center gap-3">
+            <img
+              src="${escapeHtml(resolveImageUrl(p.image_url, p.title || "Poster"))}"
+              alt="${escapeHtml(p.title || "Poster")}"
+              class="w-20 h-10 rounded-lg object-cover border glass-divider shrink-0"
+            />
+            <div class="font-medium text-sm">${escapeHtml(p.title || "Untitled Poster")}</div>
+          </div>
+        </td>
+        <td class="text-xs">
+          ${p.badge_text ? `<span class="badge badge-ready mb-1">${escapeHtml(p.badge_text)}</span>` : ""}
+          ${p.subtitle ? `<div class="text-secondary max-w-[220px] truncate">${escapeHtml(p.subtitle)}</div>` : (!p.badge_text ? "—" : "")}
+        </td>
+        <td>
+          <button
+            type="button"
+            class="badge ${p.is_active ? "badge-paid" : "badge-low"} cursor-pointer"
+            onclick="togglePromoPosterActive(${p.id}, ${p.is_active ? "false" : "true"})"
+            title="Click to toggle visibility"
+          >
+            ${p.is_active ? "Active" : "Hidden"}
+          </button>
+        </td>
+        <td>
+          <div class="flex items-center gap-1.5">
+            <button type="button" class="btn-glass !py-1.5 !px-2.5 !text-xs" onclick="openPromoPosterModal(${p.id})">Edit</button>
+            <button type="button" class="btn-danger-soft !py-1.5 !px-2.5 !text-xs" onclick="deletePromoPoster(${p.id})">Delete</button>
+          </div>
+        </td>
+      </tr>`
+    )
+    .join("");
+}
+
+function openPromoPosterModal(posterId = null) {
+  if (!isOwnerLoggedIn()) {
+    showToast("Owner login required to manage promo posters.", "error");
+    return;
+  }
+  $("promo-poster-form").reset();
+  $("pp-file-name").textContent = "JPG, PNG, WEBP (max 4 MB)";
+
+  if (posterId) {
+    const source = state.postersAdmin.length ? state.postersAdmin : state.posters;
+    const p = source.find((item) => item.id === posterId);
+    if (!p) return;
+    $("promo-poster-modal-title").textContent = "Edit Promo Poster";
+    $("pp-id").value = p.id;
+    $("pp-title").value = p.title || "";
+    $("pp-badge").value = p.badge_text || "";
+    $("pp-subtitle").value = p.subtitle || "";
+    $("pp-order").value = p.sort_order ?? 0;
+    $("pp-active").checked = Boolean(p.is_active);
+    $("pp-image-url").value = p.image_url.startsWith("data:") ? "" : p.image_url;
+    $("pp-preview").src = resolveImageUrl(p.image_url, p.title || "Poster");
+  } else {
+    $("promo-poster-modal-title").textContent = "Add Promo Poster";
+    $("pp-id").value = "";
+    $("pp-order").value = (state.postersAdmin.length || state.posters.length) + 1;
+    $("pp-active").checked = true;
+    $("pp-preview").src = "https://placehold.co/800x350/e0f2fe/0f172a?text=Poster+Preview";
+  }
+  $("promo-poster-modal").classList.remove("hidden");
+}
+
+function closePromoPosterModal() {
+  $("promo-poster-modal").classList.add("hidden");
+}
+
+function handlePromoPosterFileChange(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  if (file.size > 4 * 1024 * 1024) {
+    showToast("Poster image exceeds 4 MB limit.", "error");
+    e.target.value = "";
+    return;
+  }
+  $("pp-file-name").textContent = file.name;
+  const reader = new FileReader();
+  reader.onload = () => {
+    $("pp-preview").src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+async function handlePromoPosterSubmit(e) {
+  e.preventDefault();
+  const id = $("pp-id").value;
+  const file = $("pp-file").files && $("pp-file").files[0];
+  const urlVal = $("pp-image-url").value.trim();
+  const btn = $("pp-submit-btn");
+
+  btn.disabled = true;
+  btn.textContent = "Saving...";
+
+  try {
+    if (id) {
+      let updatedImageUrl = urlVal || undefined;
+      if (file) {
+        // Convert uploaded replacement file to data URI safely on client for PUT JSON
+        updatedImageUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(new Error("Could not read image file."));
+          reader.readAsDataURL(file);
+        });
+      }
+      const payload = {
+        title: $("pp-title").value.trim() || null,
+        badge_text: $("pp-badge").value.trim() || null,
+        subtitle: $("pp-subtitle").value.trim() || null,
+        sort_order: parseInt($("pp-order").value, 10) || 0,
+        is_active: $("pp-active").checked,
+      };
+      if (updatedImageUrl) payload.image_url = updatedImageUrl;
+
+      await apiFetch(`/api/posters/${id}`, { method: "PUT", body: JSON.stringify(payload) });
+      showToast("Promo poster updated!", "success");
+    } else {
+      if (!file && !urlVal) {
+        throw new Error("Please upload a poster image file or paste an image URL.");
+      }
+      const formData = new FormData();
+      if (file) formData.append("file", file);
+      if (urlVal) formData.append("image_url", urlVal);
+      formData.append("title", $("pp-title").value.trim());
+      formData.append("badge_text", $("pp-badge").value.trim());
+      formData.append("subtitle", $("pp-subtitle").value.trim());
+      formData.append("sort_order", String(parseInt($("pp-order").value, 10) || 0));
+      formData.append("is_active", $("pp-active").checked ? "true" : "false");
+
+      const res = await fetch(`${state.apiBase}/api/posters`, {
+        method: "POST",
+        headers: getAuthHeaders(),
+        body: formData,
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error((data && data.detail) || `HTTP ${res.status}`);
+      showToast("Promo poster published to Storefront!", "success");
+    }
+    closePromoPosterModal();
+    await loadPromoPosters({ includeInactive: true });
+  } catch (err) {
+    showToast(`Save failed: ${err.message}`, "error");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Save Poster";
+  }
+}
+
+async function togglePromoPosterActive(posterId, nextActive) {
+  try {
+    await apiFetch(`/api/posters/${posterId}`, {
+      method: "PUT",
+      body: JSON.stringify({ is_active: Boolean(nextActive) }),
+    });
+    await loadPromoPosters({ includeInactive: true });
+    showToast(nextActive ? "Poster is now visible on Storefront." : "Poster hidden from Storefront.", "info");
+  } catch (err) {
+    showToast(`Update failed: ${err.message}`, "error");
+  }
+}
+
+async function deletePromoPoster(posterId) {
+  if (!confirm("Delete this promo poster permanently?")) return;
+  try {
+    await apiFetch(`/api/posters/${posterId}`, { method: "DELETE" });
+    await loadPromoPosters({ includeInactive: true });
+    showToast("Promo poster deleted.", "info");
+  } catch (err) {
+    showToast(`Delete failed: ${err.message}`, "error");
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Tab 5: Store Settings
 // ---------------------------------------------------------------------------
 function fillSettingsForm() {
@@ -3822,6 +4163,17 @@ function initEvents() {
   $("prod-image-file").addEventListener("change", handleProductImagesUpload);
   $("prod-add-url-btn").addEventListener("click", addModalProductImageUrl);
   $("lens-type-form").addEventListener("submit", handleLensTypeSubmit);
+  $("promo-poster-form").addEventListener("submit", handlePromoPosterSubmit);
+  $("pp-file").addEventListener("change", handlePromoPosterFileChange);
+  $("pp-image-url").addEventListener("input", (e) => {
+    const val = e.target.value.trim();
+    if (val) $("pp-preview").src = val;
+  });
+  const promoCarousel = $("promo-carousel");
+  if (promoCarousel) {
+    promoCarousel.addEventListener("mouseenter", stopPromoAutoSlide);
+    promoCarousel.addEventListener("mouseleave", startPromoAutoSlide);
+  }
 
   // Settings events
   $("settings-form").addEventListener("submit", handleSettingsSubmit);
@@ -3849,6 +4201,8 @@ function initEvents() {
       closeOrderBillModal();
       closeAddPaymentModal();
       closeLensTypeModal();
+      closePromoPosterModal();
+      closePosterLightbox();
     }
   });
 }
