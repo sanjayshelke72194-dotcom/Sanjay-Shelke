@@ -743,6 +743,35 @@
             </table>
           </div>
         </div>
+
+        <!-- Lens Types Management (Owner-only) -->
+        <div class="pt-4 space-y-4">
+          <div class="flex flex-wrap items-end justify-between gap-3 min-w-0">
+            <div class="min-w-0">
+              <h3 class="font-display font-bold text-xl sm:text-2xl tracking-tight">Lens Types</h3>
+              <p class="text-sm text-secondary">Customize the "CHOOSE LENS TYPE" options and pricing shown in the Storefront product modal.</p>
+            </div>
+            <button type="button" class="btn-primary !py-2 !px-4 !text-xs" onclick="openLensTypeModal()">+ Add Lens Type</button>
+          </div>
+
+          <div class="glass-card overflow-hidden">
+            <div class="table-scroll">
+              <table class="glass-table min-w-[620px]">
+                <thead>
+                  <tr>
+                    <th>Order</th>
+                    <th>Lens Name</th>
+                    <th>Description</th>
+                    <th>Price Add-on (₹)</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="lens-types-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- ================================================================
@@ -1444,6 +1473,48 @@
         <div id="pay-history-list" class="space-y-1.5 text-xs"></div>
       </div>
     </div>
+  </div>
+
+  <!-- ====================================================================
+       LENS TYPE ADD / EDIT MODAL (Owner-only)
+       ==================================================================== -->
+  <div id="lens-type-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 no-print">
+    <div class="absolute inset-0 overlay-backdrop" onclick="closeLensTypeModal()"></div>
+    <form id="lens-type-form" class="relative z-10 w-full max-w-md glass-card-strong p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="lens-type-modal-title" class="font-display font-bold text-lg">Add Lens Type</h3>
+        <button type="button" class="btn-glass !p-2" onclick="closeLensTypeModal()" aria-label="Close">✕</button>
+      </div>
+      <input type="hidden" id="lt-id" />
+      <div class="space-y-3">
+        <div>
+          <label for="lt-name" class="block text-xs font-medium text-secondary mb-1">Lens Name *</label>
+          <input type="text" id="lt-name" class="glass-input" required maxlength="100" placeholder="e.g. Photochromic Blue-Cut" />
+        </div>
+        <div>
+          <label for="lt-desc" class="block text-xs font-medium text-secondary mb-1">Description</label>
+          <input type="text" id="lt-desc" class="glass-input" maxlength="250" placeholder="e.g. Auto-tints in sunlight & blocks blue light" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="lt-price" class="block text-xs font-medium text-secondary mb-1">Add-on Price (₹) *</label>
+            <input type="number" id="lt-price" class="glass-input tabular-nums" min="0" step="1" required placeholder="0 for Included" />
+          </div>
+          <div>
+            <label for="lt-order" class="block text-xs font-medium text-secondary mb-1">Sort Order</label>
+            <input type="number" id="lt-order" class="glass-input tabular-nums" step="1" value="10" />
+          </div>
+        </div>
+        <label class="flex items-center gap-2.5 text-xs font-medium text-secondary cursor-pointer pt-1">
+          <input type="checkbox" id="lt-active" class="w-4 h-4 accent-cyan-500 rounded" checked />
+          <span>Active (visible to customers on Storefront)</span>
+        </label>
+      </div>
+      <div class="flex justify-end gap-2.5 pt-2">
+        <button type="button" class="btn-glass" onclick="closeLensTypeModal()">Cancel</button>
+        <button type="submit" id="lt-submit-btn" class="btn-primary">Save Lens Type</button>
+      </div>
+    </form>
   </div>
 
   <!-- Toast Container -->

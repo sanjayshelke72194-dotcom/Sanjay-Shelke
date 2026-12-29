@@ -23,13 +23,13 @@ function getInitialApiBase() {
   return saved || DEFAULT_API_BASE;
 }
 
-const LENS_OPTIONS = [
-  { id: "Single Vision", label: "Single Vision", desc: "Everyday distance or reading", price: 400 },
-  { id: "Bifocal", label: "Bifocal", desc: "Near + far dual zone", price: 900 },
-  { id: "Progressive", label: "Progressive", desc: "Seamless no-line multifocal", price: 1800 },
-  { id: "Anti-Glare", label: "Anti-Glare", desc: "Crisp night & screen clarity", price: 600 },
-  { id: "Blue Cut", label: "Blue Cut", desc: "Blocks digital blue light", price: 800 },
-  { id: "Frame Only", label: "Frame Only", desc: "Demo lenses / bring own Rx", price: 0 },
+const DEFAULT_LENS_OPTIONS = [
+  { id: 0, name: "Single Vision", description: "Everyday distance or reading", price: 400, is_active: true, sort_order: 1 },
+  { id: 0, name: "Bifocal", description: "Near + far dual zone", price: 900, is_active: true, sort_order: 2 },
+  { id: 0, name: "Progressive", description: "Seamless no-line multifocal", price: 1800, is_active: true, sort_order: 3 },
+  { id: 0, name: "Anti-Glare", description: "Crisp night & screen clarity", price: 600, is_active: true, sort_order: 4 },
+  { id: 0, name: "Blue Cut", description: "Blocks digital blue light", price: 800, is_active: true, sort_order: 5 },
+  { id: 0, name: "Frame Only", description: "Demo lenses / bring own Rx", price: 0, is_active: true, sort_order: 6 },
 ];
 
 const MAX_PRODUCT_IMAGES = 5;
@@ -40,6 +40,11 @@ const state = {
   activeTab: "storefront",
   theme: localStorage.getItem("lenscare_theme") || "light",
   products: [],
+  productsLoading: false,
+  productsLoadMessage: "Waking up server & loading products...",
+  productsLoadError: "",
+  lensTypes: [],
+  lensTypesAdmin: [],
   modalImages: [],
   cardImageIdx: {},
   lensGalleryImages: [],
@@ -305,7 +310,13 @@ async function handleLoginSubmit(e) {
 
     applyAuthUI();
     closeLoginModal();
-    await Promise.all([loadProducts(), loadBills(), loadOrders(), loadSettings()]);
+    await Promise.all([
+      loadProducts(),
+      loadBills(),
+      loadOrders(),
+      loadSettings(),
+      loadLensTypes({ includeInactive: true }),
+    ]);
     renderInventory();
     renderPosProductSelect();
     showToast(`Welcome back, ${state.authUser}! Owner tools unlocked.`, "success");
@@ -363,7 +374,9 @@ function switchTab(tab) {
     loadOrders();
   } else if (target === "inventory" && isOwnerLoggedIn()) {
     renderInventory();
+    renderLensTypesTable();
     loadProducts().catch((err) => showToast(`Failed to refresh inventory: ${err.message}`, "error"));
+    loadLensTypes({ includeInactive: true });
   } else if (target === "pos" && isOwnerLoggedIn()) {
     renderPosProductSelect();
     loadProducts().catch((err) => showToast(`Failed to refresh products: ${err.message}`, "error"));
@@ -384,9 +397,116 @@ function applyStartingPrice(price) {
   el.textContent = `Starting ₹${safeVal.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
 }
 
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function apiFetchWithRetry(
+  path,
+  { retries = 4, timeoutMs = 15000, onRetry = null, options = {} } = {}
+) {
+  const url = `${state.apiBase}${path}`;
+  const retryDelays = [2000, 3500, 5000, 7000];
+  let lastError = null;
+
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, {
+        cache: "no-store",
+        ...options,
+        signal: controller.signal,
+        headers: getAuthHeaders({
+          "Content-Type": "application/json",
+          ...(options.headers || {}),
+        }),
+      });
+      clearTimeout(timer);
+
+      if (res.ok) {
+        if (res.status === 204) return null;
+        return res.json();
+      }
+
+      // Retry only transient server wake-up errors (502/503/504/52x)
+      const isTransient = res.status >= 502 && res.status <= 524;
+      let detail = `HTTP ${res.status}`;
+      try {
+        const data = await res.json();
+        detail = data.detail || detail;
+      } catch {
+        /* ignore non-json error body */
+      }
+      lastError = new Error(detail);
+
+      if (!isTransient || attempt >= retries) {
+        throw lastError;
+      }
+    } catch (err) {
+      clearTimeout(timer);
+      lastError = err.name === "AbortError" ? new Error("Request timed out while waking server") : err;
+      // Don't retry client HTTP errors (4xx)
+      if (/^HTTP 4\d\d/.test(lastError.message) || attempt >= retries) {
+        throw lastError;
+      }
+    }
+
+    const delay = retryDelays[Math.min(attempt, retryDelays.length - 1)];
+    if (typeof onRetry === "function") {
+      onRetry(attempt + 2, retries + 1, delay);
+    }
+    await sleep(delay);
+  }
+
+  throw lastError || new Error("Failed to reach server");
+}
+
+function getActiveLensOptions() {
+  if (Array.isArray(state.lensTypes) && state.lensTypes.length) {
+    return state.lensTypes;
+  }
+  return DEFAULT_LENS_OPTIONS;
+}
+
+function renderStorefrontSkeletons(message = "Waking up server & loading products...") {
+  const grid = $("storefront-grid");
+  if (!grid) return;
+  const statusBanner = `
+    <div class="sm:col-span-2 lg:col-span-3 glass-card px-4 py-3 flex items-center justify-center gap-3 text-sm font-medium text-sky-700 dark:text-cyan-300">
+      <span class="btn-spinner !border-sky-400/35 !border-t-sky-500 dark:!border-t-cyan-300" aria-hidden="true"></span>
+      <span>${escapeHtml(message)}</span>
+    </div>`;
+  const cards = Array.from({ length: 6 })
+    .map(
+      () => `
+      <div class="glass-card overflow-hidden p-0">
+        <div class="skeleton-block aspect-[3/2] !rounded-none"></div>
+        <div class="p-5 space-y-3">
+          <div class="flex gap-2">
+            <div class="skeleton-block h-5 w-20 !rounded-full"></div>
+            <div class="skeleton-block h-5 w-16 !rounded-full"></div>
+          </div>
+          <div class="skeleton-block h-5 w-3/4"></div>
+          <div class="pt-3 border-t glass-divider flex items-center justify-between">
+            <div class="skeleton-block h-7 w-20"></div>
+            <div class="skeleton-block h-9 w-24 !rounded-xl"></div>
+          </div>
+        </div>
+      </div>`
+    )
+    .join("");
+  grid.innerHTML = statusBanner + cards;
+}
+
+function pingBackendHealth() {
+  // Silent fire-and-forget wake-up ping so Render starts booting immediately
+  fetch(`${state.apiBase}/health`, { cache: "no-store" }).catch(() => {});
+}
+
 async function loadPublicStoreInfo() {
   try {
-    state.storeInfo = await apiFetch("/api/store-info");
+    state.storeInfo = await apiFetchWithRetry("/api/store-info", { retries: 2, timeoutMs: 12000 });
     if (state.storeInfo && state.storeInfo.starting_price != null) {
       applyStartingPrice(state.storeInfo.starting_price);
     }
@@ -395,11 +515,58 @@ async function loadPublicStoreInfo() {
   }
 }
 
-async function loadProducts() {
-  state.products = await apiFetch("/api/products");
-  renderStorefront();
-  renderInventory();
-  renderPosProductSelect();
+async function loadLensTypes({ includeInactive = false } = {}) {
+  try {
+    const data = await apiFetchWithRetry("/api/lens-types", { retries: 3, timeoutMs: 12000 });
+    state.lensTypes = Array.isArray(data) ? data : [];
+  } catch {
+    if (!state.lensTypes.length) {
+      state.lensTypes = DEFAULT_LENS_OPTIONS.slice();
+    }
+  }
+  if (includeInactive && isOwnerLoggedIn()) {
+    try {
+      state.lensTypesAdmin = await apiFetch("/api/lens-types?include_inactive=true");
+    } catch {
+      state.lensTypesAdmin = state.lensTypes.slice();
+    }
+    renderLensTypesTable();
+  }
+}
+
+async function loadProducts({ showSkeleton = false } = {}) {
+  if (showSkeleton && !state.products.length) {
+    state.productsLoading = true;
+    state.productsLoadError = "";
+    state.productsLoadMessage = "Waking up server & loading products...";
+    renderStorefrontSkeletons(state.productsLoadMessage);
+  }
+  try {
+    const data = await apiFetchWithRetry("/api/products", {
+      retries: 4,
+      timeoutMs: 15000,
+      onRetry: (nextAttempt, totalAttempts) => {
+        state.productsLoadMessage = `Waking up server & loading products... (attempt ${nextAttempt}/${totalAttempts})`;
+        if (state.productsLoading && !state.products.length) {
+          renderStorefrontSkeletons(state.productsLoadMessage);
+        }
+      },
+    });
+    state.products = Array.isArray(data) ? data : [];
+    state.productsLoading = false;
+    state.productsLoadError = "";
+    renderStorefront();
+    renderInventory();
+    renderPosProductSelect();
+    return state.products;
+  } catch (err) {
+    state.productsLoading = false;
+    state.productsLoadError = err.message || "Could not load products";
+    renderStorefront();
+    renderInventory();
+    renderPosProductSelect();
+    throw err;
+  }
 }
 
 async function loadBills() {
@@ -428,15 +595,29 @@ async function loadSettings() {
 async function bootstrapApp() {
   $("set-api-base").value = state.apiBase;
   applyAuthUI();
+
+  // Wake up sleeping Render backend immediately in parallel
+  pingBackendHealth();
+
   try {
-    await Promise.all([loadProducts(), loadPublicStoreInfo()]);
+    // Load products with skeleton + cold-start retry, plus public store info & lens types
+    await Promise.all([
+      loadProducts({ showSkeleton: true }),
+      loadPublicStoreInfo(),
+      loadLensTypes({ includeInactive: isOwnerLoggedIn() }),
+    ]);
 
     if (state.authToken) {
       try {
         const me = await apiFetch("/api/auth/me");
         state.authUser = me.username || state.authUser || "admin";
         applyAuthUI();
-        await Promise.all([loadBills(), loadOrders(), loadSettings()]);
+        await Promise.all([
+          loadBills(),
+          loadOrders(),
+          loadSettings(),
+          loadLensTypes({ includeInactive: true }),
+        ]);
         renderInventory();
         renderPosProductSelect();
       } catch {
@@ -450,7 +631,7 @@ async function bootstrapApp() {
   } catch (err) {
     setApiStatus(
       false,
-      `Could not connect to ${state.apiBase} (${err.message}). Make sure the FastAPI server is running.`
+      `Could not reach ${state.apiBase} (${err.message}). Click Retry Connection in a few seconds.`
     );
     renderStorefront();
   }
@@ -461,6 +642,11 @@ async function bootstrapApp() {
 // ---------------------------------------------------------------------------
 function renderStorefront() {
   const grid = $("storefront-grid");
+  if (state.productsLoading && !state.products.length) {
+    renderStorefrontSkeletons(state.productsLoadMessage);
+    return;
+  }
+
   const q = state.storeSearch.trim().toLowerCase();
 
   const filtered = state.products.filter((p) => {
@@ -475,13 +661,22 @@ function renderStorefront() {
 
   if (!filtered.length) {
     grid.innerHTML = `
-      <div class="sm:col-span-2 lg:col-span-3 glass-card p-10 text-center space-y-2">
-        <div class="font-display font-semibold text-lg">No eyewear found</div>
+      <div class="sm:col-span-2 lg:col-span-3 glass-card p-10 text-center space-y-3">
+        <div class="font-display font-semibold text-lg">${
+          state.productsLoadError ? "Still waking up the server" : "No eyewear found"
+        }</div>
         <p class="text-sm text-secondary">${
-          state.apiOnline
+          state.productsLoadError
+            ? escapeHtml(state.productsLoadError)
+            : state.apiOnline
             ? "Try changing the category filter or search keyword."
-            : "Start the backend server to load your optical catalog."
+            : "Tap Retry below to connect to the live catalog."
         }</p>
+        ${
+          state.productsLoadError || !state.apiOnline
+            ? `<button type="button" class="btn-primary !py-2 !px-5 !text-xs" onclick="bootstrapApp()">Retry Loading Products</button>`
+            : ""
+        }
       </div>`;
     return;
   }
@@ -632,36 +827,47 @@ function getCartQtyForProduct(productId) {
 
 function renderLensOptions() {
   const grid = $("lens-options-grid");
-  grid.innerHTML = LENS_OPTIONS.map((opt) => {
-    const active = state.lensSelection.lensType === opt.id;
-    return `
-      <button
-        type="button"
-        class="lens-option-card ${active ? "active" : ""}"
-        onclick="selectLensOption('${escapeHtml(opt.id)}')"
-      >
-        <div class="flex items-center justify-between gap-2 w-full">
-          <span class="font-semibold text-sm">${escapeHtml(opt.label)}</span>
-          <span class="text-xs font-bold tabular-nums text-sky-600 dark:text-cyan-300">
-            ${opt.price > 0 ? `+${formatINRShort(opt.price)}` : "Included"}
-          </span>
-        </div>
-        <span class="text-[11px] text-muted">${escapeHtml(opt.desc)}</span>
-      </button>`;
-  }).join("");
+  const options = getActiveLensOptions();
+  if (!options.some((o) => o.name === state.lensSelection.lensType) && options[0]) {
+    state.lensSelection.lensType = options[0].name;
+  }
+  grid.innerHTML = options
+    .map((opt, idx) => {
+      const active = state.lensSelection.lensType === opt.name;
+      const price = Number(opt.price || 0);
+      return `
+        <button
+          type="button"
+          class="lens-option-card ${active ? "active" : ""}"
+          onclick="selectLensOptionByIndex(${idx})"
+        >
+          <div class="flex items-center justify-between gap-2 w-full">
+            <span class="font-semibold text-sm">${escapeHtml(opt.name)}</span>
+            <span class="text-xs font-bold tabular-nums text-sky-600 dark:text-cyan-300">
+              ${price > 0 ? `+${formatINRShort(price)}` : "Included"}
+            </span>
+          </div>
+          <span class="text-[11px] text-muted">${escapeHtml(opt.description || "")}</span>
+        </button>`;
+    })
+    .join("");
 }
 
-function selectLensOption(lensId) {
-  state.lensSelection.lensType = lensId;
+function selectLensOptionByIndex(index) {
+  const options = getActiveLensOptions();
+  const opt = options[index];
+  if (!opt) return;
+  state.lensSelection.lensType = opt.name;
   renderLensOptions();
   updateLensModalTotal();
 }
 
 function updateLensModalTotal() {
   const product = state.products.find((p) => p.id === state.lensSelection.productId);
-  const opt = LENS_OPTIONS.find((o) => o.id === state.lensSelection.lensType) || LENS_OPTIONS[0];
-  if (!product) return;
-  const unitTotal = Number(product.price) + Number(opt.price);
+  const options = getActiveLensOptions();
+  const opt = options.find((o) => o.name === state.lensSelection.lensType) || options[0];
+  if (!product || !opt) return;
+  const unitTotal = Number(product.price) + Number(opt.price || 0);
   const itemTotal = unitTotal * state.lensSelection.qty;
   $("lens-qty-val").textContent = state.lensSelection.qty;
   $("lens-total-price").textContent = formatINRShort(itemTotal);
@@ -935,7 +1141,9 @@ function handleLensAddToCart(e) {
   const product = state.products.find((p) => p.id === state.lensSelection.productId);
   if (!product) return;
 
-  const opt = LENS_OPTIONS.find((o) => o.id === state.lensSelection.lensType) || LENS_OPTIONS[0];
+  const options = getActiveLensOptions();
+  const opt = options.find((o) => o.name === state.lensSelection.lensType) || options[0];
+  if (!opt) return;
   const qty = state.lensSelection.qty;
   const maxAddable = product.stock - getCartQtyForProduct(product.id);
   if (qty > maxAddable) {
@@ -945,8 +1153,8 @@ function handleLensAddToCart(e) {
 
   const rx = readLensRx();
   const rxSig = rx ? JSON.stringify(rx) : "";
-  const cartKey = `${product.id}::${opt.id}::${rxSig}`;
-  const unitPrice = Number(product.price) + Number(opt.price);
+  const cartKey = `${product.id}::${opt.name}::${rxSig}`;
+  const unitPrice = Number(product.price) + Number(opt.price || 0);
 
   const existing = state.cart.find((i) => i.cart_key === cartKey);
   if (existing) {
@@ -957,8 +1165,8 @@ function handleLensAddToCart(e) {
       product_id: product.id,
       name: product.name,
       base_price: Number(product.price),
-      lens_type: opt.id,
-      lens_price: Number(opt.price),
+      lens_type: opt.name,
+      lens_price: Number(opt.price || 0),
       price: unitPrice,
       qty,
       rx,
@@ -968,7 +1176,7 @@ function handleLensAddToCart(e) {
   saveCart();
   renderCart();
   closeLensModal();
-  showToast(`Added "${product.name}" (${opt.label}) to cart`, "success");
+  showToast(`Added "${product.name}" (${opt.name}) to cart`, "success");
   openCartDrawer();
 }
 
@@ -3296,6 +3504,118 @@ async function deleteProduct(productId) {
 }
 
 // ---------------------------------------------------------------------------
+// Owner Lens Types Management
+// ---------------------------------------------------------------------------
+function renderLensTypesTable() {
+  const tbody = $("lens-types-table-body");
+  if (!tbody) return;
+  const list = Array.isArray(state.lensTypesAdmin) && state.lensTypesAdmin.length
+    ? state.lensTypesAdmin
+    : state.lensTypes;
+
+  if (!list.length) {
+    tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-8">No lens types found. Click "+ Add Lens Type" to create one.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = list
+    .map(
+      (lt) => `
+      <tr>
+        <td class="tabular-nums text-xs text-muted">${lt.sort_order ?? 0}</td>
+        <td class="font-semibold">${escapeHtml(lt.name)}</td>
+        <td class="text-xs text-secondary">${escapeHtml(lt.description || "—")}</td>
+        <td class="font-semibold tabular-nums">${Number(lt.price) > 0 ? `+${formatINRShort(lt.price)}` : "Included"}</td>
+        <td>
+          <span class="badge ${lt.is_active ? "badge-paid" : "badge-low"}">
+            ${lt.is_active ? "Active" : "Hidden"}
+          </span>
+        </td>
+        <td>
+          <div class="flex items-center gap-1.5">
+            <button type="button" class="btn-glass !py-1.5 !px-2.5 !text-xs" onclick="openLensTypeModal(${lt.id})">Edit</button>
+            <button type="button" class="btn-danger-soft !py-1.5 !px-2.5 !text-xs" onclick="deleteLensType(${lt.id})">Delete</button>
+          </div>
+        </td>
+      </tr>`
+    )
+    .join("");
+}
+
+function openLensTypeModal(lensTypeId = null) {
+  if (!isOwnerLoggedIn()) {
+    showToast("Owner login required to manage lens types.", "error");
+    return;
+  }
+  $("lens-type-form").reset();
+  if (lensTypeId) {
+    const source = state.lensTypesAdmin.length ? state.lensTypesAdmin : state.lensTypes;
+    const lt = source.find((item) => item.id === lensTypeId);
+    if (!lt) return;
+    $("lens-type-modal-title").textContent = "Edit Lens Type";
+    $("lt-id").value = lt.id;
+    $("lt-name").value = lt.name;
+    $("lt-desc").value = lt.description || "";
+    $("lt-price").value = lt.price;
+    $("lt-order").value = lt.sort_order ?? 0;
+    $("lt-active").checked = Boolean(lt.is_active);
+  } else {
+    $("lens-type-modal-title").textContent = "Add Lens Type";
+    $("lt-id").value = "";
+    $("lt-order").value = (state.lensTypesAdmin.length || state.lensTypes.length) + 1;
+    $("lt-active").checked = true;
+  }
+  $("lens-type-modal").classList.remove("hidden");
+}
+
+function closeLensTypeModal() {
+  $("lens-type-modal").classList.add("hidden");
+}
+
+async function handleLensTypeSubmit(e) {
+  e.preventDefault();
+  const id = $("lt-id").value;
+  const payload = {
+    name: $("lt-name").value.trim(),
+    description: $("lt-desc").value.trim() || null,
+    price: Math.max(0, parseFloat($("lt-price").value) || 0),
+    sort_order: parseInt($("lt-order").value, 10) || 0,
+    is_active: $("lt-active").checked,
+  };
+  const btn = $("lt-submit-btn");
+  btn.disabled = true;
+  try {
+    if (id) {
+      await apiFetch(`/api/lens-types/${id}`, { method: "PUT", body: JSON.stringify(payload) });
+      showToast(`Updated lens type "${payload.name}"!`, "success");
+    } else {
+      await apiFetch("/api/lens-types", { method: "POST", body: JSON.stringify(payload) });
+      showToast(`Added lens type "${payload.name}"!`, "success");
+    }
+    closeLensTypeModal();
+    await loadLensTypes({ includeInactive: true });
+  } catch (err) {
+    showToast(`Save failed: ${err.message}`, "error");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function deleteLensType(lensTypeId) {
+  const source = state.lensTypesAdmin.length ? state.lensTypesAdmin : state.lensTypes;
+  const lt = source.find((item) => item.id === lensTypeId);
+  const label = lt ? lt.name : `Lens #${lensTypeId}`;
+  if (!confirm(`Delete lens type "${label}"?`)) return;
+  try {
+    await apiFetch(`/api/lens-types/${lensTypeId}`, { method: "DELETE" });
+    await loadLensTypes({ includeInactive: true });
+    showToast(`Deleted lens type "${label}".`, "info");
+  } catch (err) {
+    showToast(`Delete failed: ${err.message}`, "error");
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Tab 5: Store Settings
 // ---------------------------------------------------------------------------
 function fillSettingsForm() {
@@ -3501,6 +3821,7 @@ function initEvents() {
   $("product-form").addEventListener("submit", handleProductSubmit);
   $("prod-image-file").addEventListener("change", handleProductImagesUpload);
   $("prod-add-url-btn").addEventListener("click", addModalProductImageUrl);
+  $("lens-type-form").addEventListener("submit", handleLensTypeSubmit);
 
   // Settings events
   $("settings-form").addEventListener("submit", handleSettingsSubmit);
@@ -3527,6 +3848,7 @@ function initEvents() {
       closeTrackOrderModal();
       closeOrderBillModal();
       closeAddPaymentModal();
+      closeLensTypeModal();
     }
   });
 }

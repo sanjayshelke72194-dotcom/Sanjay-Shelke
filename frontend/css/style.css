@@ -1508,6 +1508,49 @@ p {
 }
 
 /* --------------------------------------------------------------------------
+   Cold-Start Skeleton Shimmer Cards
+   -------------------------------------------------------------------------- */
+.skeleton-block {
+  position: relative;
+  overflow: hidden;
+  background: rgba(148, 163, 184, 0.16);
+  border-radius: 12px;
+}
+
+.dark .skeleton-block {
+  background: rgba(148, 163, 184, 0.12);
+}
+
+.skeleton-block::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.42),
+    transparent
+  );
+  animation: skeletonSweep 1.35s ease-in-out infinite;
+}
+
+.dark .skeleton-block::after {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(186, 230, 253, 0.14),
+    transparent
+  );
+}
+
+@keyframes skeletonSweep {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* --------------------------------------------------------------------------
    Drawer, Modal & Toast
    -------------------------------------------------------------------------- */
 .overlay-backdrop {

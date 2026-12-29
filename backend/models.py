@@ -1,6 +1,6 @@
 from datetime import date as dt_date, datetime, timezone
 
-from sqlalchemy import Column, Date, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, Column, Date, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
 
 from database import Base
@@ -158,3 +158,14 @@ class Settings(Base):
     shop_phone = Column(String(30), nullable=True)
     gstin = Column(String(30), nullable=True)
     starting_price = Column(Float, nullable=False, default=1599.0)
+
+
+class LensType(Base):
+    __tablename__ = "lens_types"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(100), unique=True, nullable=False, index=True)
+    description = Column(String(250), nullable=True)
+    price = Column(Float, nullable=False, default=0.0)
+    is_active = Column(Boolean, nullable=False, default=True)
+    sort_order = Column(Integer, nullable=False, default=0)

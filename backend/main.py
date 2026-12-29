@@ -15,12 +15,15 @@ from sqlalchemy.orm import Session, joinedload
 
 from auth import authenticate_owner, create_access_token, require_owner
 from database import DB_BACKEND, Base, SessionLocal, engine, get_db
-from models import Bill, BillPayment, Order, Prescription, Product, ProductReview, Settings
+from models import Bill, BillPayment, LensType, Order, Prescription, Product, ProductReview, Settings
 from schemas import (
     BillCreate,
     BillOut,
     BillPaymentCreate,
     BillUpdate,
+    LensTypeCreate,
+    LensTypeOut,
+    LensTypeUpdate,
     LoginRequest,
     LoginResponse,
     OrderCreate,
@@ -1159,6 +1162,106 @@ def delete_order(
         "id": order_id,
         "message": f"Order #ORD-{order_id} deleted successfully.",
     }
+
+
+# ---------------------------------------------------------------------------
+# Lens Types (dynamic options for Storefront & Owner Panel)
+# ---------------------------------------------------------------------------
+@app.get("/api/lens-types", response_model=List[LensTypeOut], tags=["Lens Types"])
+def list_lens_types(
+    include_inactive: bool = Query(default=False),
+    db: Session = Depends(get_db),
+):
+    query = db.query(LensType)
+    if not include_inactive:
+        query = query.filter(LensType.is_active.is_(True))
+    return query.order_by(LensType.sort_order.asc(), LensType.id.asc()).all()
+
+
+@app.post(
+    "/api/lens-types",
+    response_model=LensTypeOut,
+    status_code=status.HTTP_201_CREATED,
+    tags=["Lens Types"],
+)
+def create_lens_type(
+    payload: LensTypeCreate,
+    db: Session = Depends(get_db),
+    _: dict = Depends(require_owner),
+):
+    clean_name = payload.name.strip()
+    existing = db.query(LensType).filter(func.lower(LensType.name) == clean_name.lower()).first()
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Lens type '{clean_name}' already exists.",
+        )
+
+    lens = LensType(
+        name=clean_name,
+        description=(payload.description or "").strip() or None,
+        price=round(float(payload.price), 2),
+        is_active=payload.is_active,
+        sort_order=payload.sort_order,
+    )
+    db.add(lens)
+    db.commit()
+    db.refresh(lens)
+    return lens
+
+
+@app.put("/api/lens-types/{lens_type_id}", response_model=LensTypeOut, tags=["Lens Types"])
+@app.patch("/api/lens-types/{lens_type_id}", response_model=LensTypeOut, tags=["Lens Types"])
+def update_lens_type(
+    lens_type_id: int,
+    payload: LensTypeUpdate,
+    db: Session = Depends(get_db),
+    _: dict = Depends(require_owner),
+):
+    lens = db.query(LensType).filter(LensType.id == lens_type_id).first()
+    if not lens:
+        raise HTTPException(status_code=404, detail="Lens type not found")
+
+    updates = payload.model_dump(exclude_unset=True)
+    if "name" in updates and updates["name"] is not None:
+        clean_name = updates["name"].strip()
+        dup = (
+            db.query(LensType)
+            .filter(func.lower(LensType.name) == clean_name.lower(), LensType.id != lens_type_id)
+            .first()
+        )
+        if dup:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Another lens type named '{clean_name}' already exists.",
+            )
+        updates["name"] = clean_name
+    if "description" in updates:
+        updates["description"] = (updates["description"] or "").strip() or None
+    if "price" in updates and updates["price"] is not None:
+        updates["price"] = round(float(updates["price"]), 2)
+
+    for field, value in updates.items():
+        setattr(lens, field, value)
+
+    db.commit()
+    db.refresh(lens)
+    return lens
+
+
+@app.delete("/api/lens-types/{lens_type_id}", tags=["Lens Types"])
+def delete_lens_type(
+    lens_type_id: int,
+    db: Session = Depends(get_db),
+    _: dict = Depends(require_owner),
+):
+    lens = db.query(LensType).filter(LensType.id == lens_type_id).first()
+    if not lens:
+        raise HTTPException(status_code=404, detail="Lens type not found")
+    name = lens.name
+    db.delete(lens)
+    db.commit()
+    return {"deleted": True, "id": lens_type_id, "message": f"Lens type '{name}' deleted."}
 
 
 # ---------------------------------------------------------------------------

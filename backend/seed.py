@@ -1,7 +1,7 @@
 from sqlalchemy.orm import Session
 
 from database import Base, SessionLocal, engine
-from models import Product, Settings
+from models import LensType, Product, Settings
 
 SEED_PRODUCTS = [
     {
@@ -95,10 +95,19 @@ DEFAULT_SETTINGS = {
     "starting_price": 1599.0,
 }
 
+DEFAULT_LENS_TYPES = [
+    {"name": "Single Vision", "description": "Everyday distance or reading", "price": 400.0, "is_active": True, "sort_order": 1},
+    {"name": "Bifocal", "description": "Near + far dual zone", "price": 900.0, "is_active": True, "sort_order": 2},
+    {"name": "Progressive", "description": "Seamless no-line multifocal", "price": 1800.0, "is_active": True, "sort_order": 3},
+    {"name": "Anti-Glare", "description": "Crisp night & screen clarity", "price": 600.0, "is_active": True, "sort_order": 4},
+    {"name": "Blue Cut", "description": "Blocks digital blue light", "price": 800.0, "is_active": True, "sort_order": 5},
+    {"name": "Frame Only", "description": "Demo lenses / bring own Rx", "price": 0.0, "is_active": True, "sort_order": 6},
+]
+
 
 def seed_database(db: Session) -> dict:
-    """Seed initial optical products and default store settings if tables are empty."""
-    seeded = {"products": 0, "settings": 0}
+    """Seed initial optical products, settings, and lens types if tables are empty."""
+    seeded = {"products": 0, "settings": 0, "lens_types": 0}
 
     if db.query(Product).first() is None:
         db.add_all([Product(**item) for item in SEED_PRODUCTS])
@@ -108,7 +117,11 @@ def seed_database(db: Session) -> dict:
         db.add(Settings(**DEFAULT_SETTINGS))
         seeded["settings"] = 1
 
-    if seeded["products"] or seeded["settings"]:
+    if db.query(LensType).first() is None:
+        db.add_all([LensType(**item) for item in DEFAULT_LENS_TYPES])
+        seeded["lens_types"] = len(DEFAULT_LENS_TYPES)
+
+    if seeded["products"] or seeded["settings"] or seeded["lens_types"]:
         db.commit()
 
     return seeded

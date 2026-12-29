@@ -300,3 +300,32 @@ class SettingsOut(BaseModel):
     starting_price: float = 1599.0
 
     model_config = ConfigDict(from_attributes=True)
+
+
+# ---------------------------------------------------------------------------
+# Lens Types (dynamic storefront options)
+# ---------------------------------------------------------------------------
+class LensTypeBase(BaseModel):
+    name: str = Field(..., min_length=1, max_length=100)
+    description: Optional[str] = Field(default=None, max_length=250)
+    price: float = Field(default=0.0, ge=0)
+    is_active: bool = Field(default=True)
+    sort_order: int = Field(default=0)
+
+
+class LensTypeCreate(LensTypeBase):
+    pass
+
+
+class LensTypeUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    description: Optional[str] = Field(default=None, max_length=250)
+    price: Optional[float] = Field(default=None, ge=0)
+    is_active: Optional[bool] = None
+    sort_order: Optional[int] = None
+
+
+class LensTypeOut(LensTypeBase):
+    id: int
+
+    model_config = ConfigDict(from_attributes=True)
