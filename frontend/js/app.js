@@ -2031,12 +2031,28 @@ function buildOrderWhatsAppSummary(order) {
   return lines.join("\n");
 }
 
-function openFreeWhatsAppWithPdf(message, pdfBlob = null, filename = "invoice.pdf") {
+function normalizeCustomerWhatsAppNumber(rawPhone) {
+  let digits = String(rawPhone || "").replace(/\D/g, "");
+  if (digits.length === 11 && digits.startsWith("0")) {
+    digits = digits.slice(1);
+  }
+  if (digits.length < 10) return null;
+  if (digits.length === 10) return `91${digits}`;
+  return digits;
+}
+
+function openFreeWhatsAppWithPdf(targetPhone, message, pdfBlob = null, filename = "invoice.pdf") {
+  const waPhone = normalizeCustomerWhatsAppNumber(targetPhone);
+  if (!waPhone) {
+    showToast("Customer phone number is missing or invalid", "error");
+    return false;
+  }
   if (pdfBlob) {
     downloadBlob(pdfBlob, filename);
   }
-  const waUrl = `https://wa.me/${STORE_WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+  const waUrl = `https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`;
   window.open(waUrl, "_blank", "noopener,noreferrer");
+  return true;
 }
 
 async function sendInvoicePdfToWhatsApp(billId, invoiceNo, invoiceElementId = "printable-invoice", btn = null) {
@@ -2052,6 +2068,11 @@ async function sendInvoicePdfToWhatsApp(billId, invoiceNo, invoiceElementId = "p
 
   if (!bill) {
     showToast("Could not load invoice details.", "error");
+    return;
+  }
+
+  if (!normalizeCustomerWhatsAppNumber(bill.phone)) {
+    showToast("Customer phone number is missing or invalid", "error");
     return;
   }
 
@@ -2082,12 +2103,13 @@ async function sendInvoicePdfToWhatsApp(billId, invoiceNo, invoiceElementId = "p
     }
   }
 
-  // Open free wa.me link directly (no Meta WhatsApp Cloud API call)
-  openFreeWhatsAppWithPdf(buildBillWhatsAppSummary(bill), pdfBlob, filename);
-  showToast(
-    pdfBlob ? "PDF downloaded — attach it in WhatsApp!" : "Opened WhatsApp with invoice summary!",
-    "success"
-  );
+  // Open free wa.me link directly to the customer's number (no Meta WhatsApp Cloud API call)
+  if (openFreeWhatsAppWithPdf(bill.phone, buildBillWhatsAppSummary(bill), pdfBlob, filename)) {
+    showToast(
+      pdfBlob ? "PDF downloaded — attach it in WhatsApp!" : "Opened WhatsApp with invoice summary!",
+      "success"
+    );
+  }
 }
 
 async function prepareAndSendBillPdf(bill, btn = null) {
@@ -2770,7 +2792,14 @@ function showOrderStatusAlertToast(order, newStatus) {
       ? `Your LENSCARE Optical order #ORD-${order.id} has been delivered and marked Order Complete ✓!`
       : `Your LENSCARE Optical order #ORD-${order.id} has been Shipped!`,
   ];
-  const waUrl = `https://wa.me/${STORE_WHATSAPP_NUMBER}?text=${encodeURIComponent(lines.join("\n"))}`;
+  const waPhone = normalizeCustomerWhatsAppNumber(order.phone);
+  if (!waPhone) {
+    showToast(`Order #ORD-${order.id} updated to ${label}`, "success");
+    showToast("Customer phone number is missing or invalid", "error");
+    return;
+  }
+
+  const waUrl = `https://wa.me/${waPhone}?text=${encodeURIComponent(lines.join("\n"))}`;
 
   const container = $("toast-container");
   const el = document.createElement("div");
@@ -3073,6 +3102,11 @@ async function sendOrderPdfToWhatsApp(orderId, btn = null, { isAuto = false } = 
     return;
   }
 
+  if (!normalizeCustomerWhatsAppNumber(order.phone)) {
+    showToast("Customer phone number is missing or invalid", "error");
+    return;
+  }
+
   const targetBtn = btn || $("order-bill-wa-btn");
   const originalHtml = targetBtn ? targetBtn.innerHTML : null;
   if (targetBtn) {
@@ -3101,12 +3135,13 @@ async function sendOrderPdfToWhatsApp(orderId, btn = null, { isAuto = false } = 
     }
   }
 
-  // Open free wa.me link directly (no Meta WhatsApp Cloud API call)
-  openFreeWhatsAppWithPdf(buildOrderWhatsAppSummary(order), pdfBlob, filename);
-  showToast(
-    pdfBlob ? "PDF downloaded — attach it in WhatsApp!" : "Opened WhatsApp with order summary!",
-    "success"
-  );
+  // Open free wa.me link directly to the customer's number (no Meta WhatsApp Cloud API call)
+  if (openFreeWhatsAppWithPdf(order.phone, buildOrderWhatsAppSummary(order), pdfBlob, filename)) {
+    showToast(
+      pdfBlob ? "PDF downloaded — attach it in WhatsApp!" : "Opened WhatsApp with order summary!",
+      "success"
+    );
+  }
 }
 
 function sendCurrentOrderPdfToWhatsApp() {
