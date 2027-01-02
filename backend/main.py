@@ -31,6 +31,7 @@ from schemas import (
     LoginRequest,
     LoginResponse,
     OrderCreate,
+    OrderCouponValidateRequest,
     OrderOut,
     OrderStatusUpdate,
     OrderTrackItem,
@@ -227,12 +228,22 @@ def _ensure_order_delivery_columns() -> None:
         ("landmark", "VARCHAR(200)"),
         ("city", "VARCHAR(100)"),
         ("pincode", "VARCHAR(10)"),
+        ("payment_method", "VARCHAR(40) DEFAULT 'COD'"),
+        ("payment_status", "VARCHAR(40) DEFAULT 'pending'"),
+        ("utr_number", "VARCHAR(80)"),
+        ("cod_fee", "FLOAT DEFAULT 0.0"),
+        ("coupon_code", "VARCHAR(50)"),
+        ("discount_amount", "FLOAT DEFAULT 0.0"),
     ]
     with engine.begin() as conn:
         for col_name, col_type in additions:
             if col_name not in columns:
                 conn.execute(text(f"ALTER TABLE orders ADD COLUMN {col_name} {col_type}"))
         conn.execute(text("UPDATE orders SET delivery_type = 'Store Pickup' WHERE delivery_type IS NULL"))
+        conn.execute(text("UPDATE orders SET payment_method = 'COD' WHERE payment_method IS NULL"))
+        conn.execute(text("UPDATE orders SET payment_status = 'pending' WHERE payment_status IS NULL"))
+        conn.execute(text("UPDATE orders SET cod_fee = 0.0 WHERE cod_fee IS NULL"))
+        conn.execute(text("UPDATE orders SET discount_amount = 0.0 WHERE discount_amount IS NULL"))
 
 
 @asynccontextmanager
@@ -426,6 +437,7 @@ def get_public_store_info(db: Session = Depends(get_db)):
         "name": STORE_INFO["name"],
         "address": STORE_INFO["address"],
         "payee_name": setting.payee_name if setting else "LENSCARE Optical",
+        "upi_id": setting.upi_id if setting else None,
         "shop_phone": setting.shop_phone if setting else None,
         "google_review_link": setting.google_review_link if setting else None,
         "starting_price": (
@@ -1071,6 +1083,39 @@ def list_orders(
     return query.order_by(Order.id.desc()).all()
 
 
+PROMO_COUPONS = {
+    "LENSCARE10": {"type": "percent", "value": 10, "max_discount": 500, "min_subtotal": 1000, "label": "10% off (up to ₹500)"},
+    "WELCOME200": {"type": "flat", "value": 200, "min_subtotal": 1500, "label": "₹200 flat off"},
+    "FIRST5": {"type": "percent", "value": 5, "max_discount": 300, "min_subtotal": 500, "label": "5% off (up to ₹300)"},
+}
+
+
+@app.post("/api/orders/validate-coupon", tags=["Orders"])
+def validate_order_coupon(payload: OrderCouponValidateRequest):
+    code = payload.code.strip().upper()
+    rule = PROMO_COUPONS.get(code)
+    if not rule:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Invalid promo or gift code.",
+        )
+    if payload.subtotal < rule["min_subtotal"]:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Code {code} requires a minimum order subtotal of ₹{rule['min_subtotal']:.0f}.",
+        )
+    if rule["type"] == "percent":
+        discount = round(min(payload.subtotal * rule["value"] / 100.0, rule["max_discount"]), 2)
+    else:
+        discount = round(min(float(rule["value"]), payload.subtotal), 2)
+    return {
+        "valid": True,
+        "code": code,
+        "label": rule["label"],
+        "discount_amount": discount,
+    }
+
+
 @app.post(
     "/api/orders",
     response_model=OrderOut,
@@ -1108,6 +1153,22 @@ def create_order(payload: OrderCreate, db: Session = Depends(get_db)):
         data["landmark"] = None
         data["city"] = None
         data["pincode"] = None
+
+    raw_method = (data.get("payment_method") or "COD").strip().upper()
+    if raw_method not in {"COD", "UPI", "CARD", "EMI"}:
+        raw_method = "COD"
+    utr = (data.get("utr_number") or "").strip() or None
+    data["payment_method"] = raw_method
+    data["utr_number"] = utr
+    if raw_method == "UPI" and utr:
+        data["payment_status"] = "verification_pending"
+    elif raw_method == "COD":
+        data["payment_status"] = "pending"
+    else:
+        data["payment_status"] = (data.get("payment_status") or "pending").strip().lower()
+    data["cod_fee"] = max(0.0, round(float(data.get("cod_fee") or 0.0), 2))
+    data["coupon_code"] = (data.get("coupon_code") or "").strip().upper() or None
+    data["discount_amount"] = max(0.0, round(float(data.get("discount_amount") or 0.0), 2))
 
     order = Order(**data)
     db.add(order)

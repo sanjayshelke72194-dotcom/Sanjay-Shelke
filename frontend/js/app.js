@@ -62,6 +62,10 @@ const state = {
   authUser: localStorage.getItem("lenscare_auth_user") || "",
   cart: JSON.parse(localStorage.getItem("lenscare_cart") || "[]"),
   cartGstRate: Number(localStorage.getItem("lenscare_cart_gst")) === 18 ? 18 : 12,
+  selectedPaymentMethod: "UPI",
+  appliedCoupon: null,
+  payBreakdownOpen: false,
+  codHandlingFee: 0, // Configurable nominal COD handling fee in ₹ (0 = Free)
   lensSelection: {
     productId: null,
     lensType: "Single Vision",
@@ -1221,12 +1225,38 @@ function saveCart() {
   $("cart-badge").textContent = totalQty;
 }
 
-function getCartTotals() {
+function getCartTotals(paymentMethod = null) {
+  const framesSubtotal = state.cart.reduce(
+    (sum, i) => sum + Number(i.base_price != null ? i.base_price : i.price || 0) * Number(i.qty || 0),
+    0
+  );
+  const lensCharges = state.cart.reduce(
+    (sum, i) => sum + Number(i.lens_price || 0) * Number(i.qty || 0),
+    0
+  );
   const subtotal = state.cart.reduce((sum, i) => sum + Number(i.price || 0) * Number(i.qty || 0), 0);
   const gstRate = state.cartGstRate;
   const gstAmount = Math.round(subtotal * gstRate) / 100;
   const grandTotal = Math.round((subtotal + gstAmount) * 100) / 100;
-  return { subtotal, gstRate, gstAmount, grandTotal };
+
+  const activeMethod = paymentMethod || state.selectedPaymentMethod || "UPI";
+  const codFee = activeMethod === "COD" ? Math.max(0, Number(state.codHandlingFee || 0)) : 0;
+  const discountAmount = state.appliedCoupon
+    ? Math.min(grandTotal, Math.max(0, Number(state.appliedCoupon.discount_amount || 0)))
+    : 0;
+  const payableTotal = Math.max(0, Math.round((grandTotal + codFee - discountAmount) * 100) / 100);
+
+  return {
+    framesSubtotal,
+    lensCharges,
+    subtotal,
+    gstRate,
+    gstAmount,
+    grandTotal,
+    codFee,
+    discountAmount,
+    payableTotal,
+  };
 }
 
 function setCartGstRate(rate) {
@@ -1371,13 +1401,23 @@ async function handleOrderSubmit(e) {
 
   const deliveryType = state.orderDeliveryType;
   const addressLine = $("order-address").value.trim();
-  const landmark = $("order-landmark").value.trim();
   const city = $("order-city").value.trim() || "Ahilyanagar";
   const pincode = $("order-pincode").value.replace(/\D/g, "");
+  const customerName = $("order-name").value.trim();
+  const customerPhone = $("order-phone").value.trim();
+
+  if (!customerName || !customerPhone) {
+    showToast("Please enter your name and phone number.", "error");
+    return;
+  }
 
   if (deliveryType === "Home Delivery") {
     if (!addressLine) {
       showToast("Please enter your full delivery address.", "error");
+      return;
+    }
+    if (!city) {
+      showToast("Please enter your city.", "error");
       return;
     }
     if (!/^\d{6}$/.test(pincode)) {
@@ -1386,10 +1426,263 @@ async function handleOrderSubmit(e) {
     }
   }
 
-  const btn = $("order-submit-btn");
-  btn.disabled = true;
+  openPaymentsModal();
+}
+
+function openPaymentsModal() {
+  const modal = $("payments-modal");
+  if (!modal) return;
+  closeCartDrawer();
+  state.selectedPaymentMethod = state.selectedPaymentMethod === "COD" ? "COD" : "UPI";
+  state.payBreakdownOpen = false;
+  const bar = $("pay-summary-bar");
+  const details = $("pay-summary-details");
+  if (bar) bar.classList.remove("open");
+  if (details) details.classList.add("hidden");
+
+  selectPaymentAccordion(state.selectedPaymentMethod);
+  renderPaymentCheckoutSummary();
+  modal.classList.remove("hidden");
+}
+
+function closePaymentsModal() {
+  const modal = $("payments-modal");
+  if (modal) modal.classList.add("hidden");
+}
+
+function backToCartFromPayment() {
+  closePaymentsModal();
+  openCartDrawer();
+}
+
+function togglePaySummaryBreakdown() {
+  state.payBreakdownOpen = !state.payBreakdownOpen;
+  const bar = $("pay-summary-bar");
+  const details = $("pay-summary-details");
+  if (bar) bar.classList.toggle("open", state.payBreakdownOpen);
+  if (details) details.classList.toggle("hidden", !state.payBreakdownOpen);
+}
+
+function selectPaymentAccordion(method) {
+  const normalized = ["UPI", "COD", "CARD", "EMI"].includes(method) ? method : "UPI";
+  if (normalized === "UPI" || normalized === "COD") {
+    state.selectedPaymentMethod = normalized;
+  }
+  document.querySelectorAll("#payments-modal .pay-accordion-item").forEach((item) => {
+    const panel = item.dataset.payPanel;
+    if (panel === "COUPON") return; // keep coupon accordion independent
+    item.classList.toggle("open", panel === normalized);
+  });
+  renderPaymentCheckoutSummary();
+}
+
+function toggleCouponAccordion() {
+  const couponItem = document.querySelector('#payments-modal .pay-accordion-item[data-pay-panel="COUPON"]');
+  if (couponItem) couponItem.classList.toggle("open");
+}
+
+function getCheckoutUpiConfig() {
+  const source = state.storeInfo || state.settings || {};
+  return {
+    upiId: String(source.upi_id || "").trim(),
+    payeeName: String(source.payee_name || "LENSCARE Optical").trim() || "LENSCARE Optical",
+  };
+}
+
+function renderPaymentCheckoutSummary() {
+  const method = state.selectedPaymentMethod || "UPI";
+  const totals = getCartTotals(method);
+  const formattedPayable = formatINR(totals.payableTotal);
+
+  if ($("pay-summary-grand")) $("pay-summary-grand").textContent = formattedPayable;
+  if ($("pay-bd-frames")) $("pay-bd-frames").textContent = formatINR(totals.framesSubtotal);
+  if ($("pay-bd-lenses")) $("pay-bd-lenses").textContent = formatINR(totals.lensCharges);
+  if ($("pay-bd-gst-rate")) $("pay-bd-gst-rate").textContent = totals.gstRate;
+  if ($("pay-bd-gst")) $("pay-bd-gst").textContent = formatINR(totals.gstAmount);
+  if ($("pay-bd-payable")) $("pay-bd-payable").textContent = formattedPayable;
+
+  const codFeeVal = Number(state.codHandlingFee || 0);
+  if ($("pay-cod-fee-label")) {
+    $("pay-cod-fee-label").textContent = codFeeVal > 0 ? formatINR(codFeeVal) : "₹0 (Free)";
+  }
+  if ($("pay-cod-subtitle")) {
+    $("pay-cod-subtitle").textContent =
+      codFeeVal > 0
+        ? `Pay on delivery/pickup (+${formatINRShort(codFeeVal)} handling fee)`
+        : "Pay cash or UPI upon delivery / pickup";
+  }
+  if ($("pay-bd-cod-row")) {
+    $("pay-bd-cod-row").classList.toggle("hidden", method !== "COD" || codFeeVal <= 0);
+  }
+  if ($("pay-bd-cod")) $("pay-bd-cod").textContent = formatINR(totals.codFee);
+
+  const hasDiscount = Boolean(state.appliedCoupon && totals.discountAmount > 0);
+  if ($("pay-bd-discount-row")) $("pay-bd-discount-row").classList.toggle("hidden", !hasDiscount);
+  if (hasDiscount) {
+    if ($("pay-bd-coupon-label")) $("pay-bd-coupon-label").textContent = state.appliedCoupon.code;
+    if ($("pay-bd-discount")) $("pay-bd-discount").textContent = `−${formatINR(totals.discountAmount)}`;
+  }
+
+  document.querySelectorAll("#payments-modal .pay-btn-amt").forEach((el) => {
+    el.textContent = formatINRShort(totals.payableTotal);
+  });
+
+  // Customer snapshot line
+  const snap = $("pay-customer-snapshot");
+  if (snap) {
+    const name = $("order-name").value.trim() || "Customer";
+    const phone = $("order-phone").value.trim() || "";
+    const fulfillment = state.orderDeliveryType || "Store Pickup";
+    snap.innerHTML = `
+      <span>Delivering to <strong class="text-[#F5F0E6]">${escapeHtml(name)}</strong>${phone ? ` · ${escapeHtml(phone)}` : ""}</span>
+      <span class="px-2 py-0.5 rounded-full bg-[#161310] border border-[#26211B] text-[#E6B86A] font-medium">${escapeHtml(fulfillment)}</span>`;
+  }
+
+  // Coupon applied pill
+  const appliedBox = $("pay-coupon-applied");
+  const couponSub = $("pay-coupon-subtitle");
+  if (appliedBox) {
+    appliedBox.classList.toggle("hidden", !state.appliedCoupon);
+    if (state.appliedCoupon && $("pay-coupon-applied-text")) {
+      $("pay-coupon-applied-text").textContent = `${state.appliedCoupon.code} applied — saved ${formatINR(totals.discountAmount)}`;
+    }
+  }
+  if (couponSub) {
+    couponSub.textContent = state.appliedCoupon
+      ? `${state.appliedCoupon.code} applied (−${formatINRShort(totals.discountAmount)})`
+      : "Apply a coupon or store credit before paying";
+  }
+
+  // UPI ID, Deep Link & QR Code
+  const { upiId, payeeName } = getCheckoutUpiConfig();
+  const upiTotals = getCartTotals("UPI");
+  const upiIdEl = $("checkout-upi-id");
+  const upiLinkEl = $("checkout-upi-deeplink");
+  const qrBox = $("checkout-upi-qr");
+  const missingNote = $("checkout-upi-missing-note");
+
+  if (upiId) {
+    const amt = upiTotals.payableTotal.toFixed(2);
+    const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(
+      payeeName
+    )}&am=${encodeURIComponent(amt)}&cu=INR&tn=${encodeURIComponent("LENSCARE Optical Order")}`;
+    if (upiIdEl) upiIdEl.textContent = upiId;
+    if (upiLinkEl) {
+      upiLinkEl.href = upiUri;
+      upiLinkEl.classList.remove("opacity-50", "pointer-events-none");
+    }
+    if (missingNote) missingNote.classList.add("hidden");
+    if (qrBox && typeof window.QRCode === "function") {
+      qrBox.innerHTML = "";
+      new window.QRCode(qrBox, {
+        text: upiUri,
+        width: 132,
+        height: 132,
+        colorDark: "#0C0A09",
+        colorLight: "#FFFFFF",
+        correctLevel: window.QRCode.CorrectLevel.M,
+      });
+    }
+  } else {
+    if (upiIdEl) upiIdEl.textContent = "Not configured";
+    if (upiLinkEl) {
+      upiLinkEl.href = "#";
+      upiLinkEl.classList.add("opacity-50", "pointer-events-none");
+    }
+    if (missingNote) missingNote.classList.remove("hidden");
+    if (qrBox) {
+      qrBox.innerHTML = `<div class="text-[10px] text-slate-600 text-center font-medium px-2">UPI QR will appear once Owner adds UPI ID</div>`;
+    }
+  }
+}
+
+function copyCheckoutUpiId() {
+  const { upiId } = getCheckoutUpiConfig();
+  if (!upiId) {
+    showToast("Store UPI ID is not configured yet.", "error");
+    return;
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard
+      .writeText(upiId)
+      .then(() => showToast("UPI ID copied!", "success"))
+      .catch(() => showToast(`UPI ID: ${upiId}`, "info"));
+  } else {
+    showToast(`UPI ID: ${upiId}`, "info");
+  }
+}
+
+async function applyCheckoutCoupon() {
+  const input = $("pay-coupon-input");
+  const feedback = $("pay-coupon-feedback");
+  const btn = $("pay-apply-coupon-btn");
+  const code = (input.value || "").trim().toUpperCase();
+  if (!code) {
+    showToast("Please enter a promo or gift code.", "error");
+    return;
+  }
+
+  const { subtotal } = getCartTotals("UPI");
+  if (btn) btn.disabled = true;
+  if (feedback) {
+    feedback.className = "text-xs text-[#A8A095]";
+    feedback.textContent = "Validating code...";
+  }
   try {
-    const totals = getCartTotals();
+    const res = await apiFetch("/api/orders/validate-coupon", {
+      method: "POST",
+      body: JSON.stringify({ code, subtotal }),
+    });
+    state.appliedCoupon = {
+      code: res.code,
+      label: res.label,
+      discount_amount: Number(res.discount_amount || 0),
+    };
+    if (feedback) feedback.className = "hidden";
+    renderPaymentCheckoutSummary();
+    showToast(`Coupon ${res.code} applied! Saved ${formatINR(res.discount_amount)}.`, "success");
+  } catch (err) {
+    state.appliedCoupon = null;
+    if (feedback) {
+      feedback.className = "text-xs text-rose-300";
+      feedback.textContent = err.message || "Invalid promo code.";
+    }
+    renderPaymentCheckoutSummary();
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function removeCheckoutCoupon() {
+  state.appliedCoupon = null;
+  if ($("pay-coupon-input")) $("pay-coupon-input").value = "";
+  if ($("pay-coupon-feedback")) $("pay-coupon-feedback").className = "hidden";
+  renderPaymentCheckoutSummary();
+  showToast("Promo code removed.", "info");
+}
+
+async function submitCheckoutOrder(paymentMethod) {
+  if (!state.cart.length) {
+    showToast("Add at least one item to place an order.", "error");
+    closePaymentsModal();
+    return;
+  }
+
+  const method = paymentMethod === "UPI" ? "UPI" : "COD";
+  const utrNumber = method === "UPI" ? ($("pay-utr-input")?.value || "").trim() || null : null;
+  const paymentStatus = method === "UPI" && utrNumber ? "verification_pending" : "pending";
+
+  const deliveryType = state.orderDeliveryType;
+  const addressLine = $("order-address").value.trim();
+  const landmark = $("order-landmark").value.trim();
+  const city = $("order-city").value.trim() || "Ahilyanagar";
+  const pincode = $("order-pincode").value.replace(/\D/g, "");
+
+  const btn = method === "UPI" ? $("pay-confirm-upi-btn") : $("pay-confirm-cod-btn");
+  if (btn) btn.disabled = true;
+
+  try {
+    const totals = getCartTotals(method);
     const rxEntries = state.cart
       .filter((i) => i.rx)
       .map((i) => ({ item: i.name, lens_type: i.lens_type, rx: i.rx }));
@@ -1401,37 +1694,60 @@ async function handleOrderSubmit(e) {
       rx_details_json: JSON.stringify({
         gst_percent: totals.gstRate,
         subtotal: totals.subtotal,
+        frames_subtotal: totals.framesSubtotal,
+        lens_charges: totals.lensCharges,
         gst_amount: totals.gstAmount,
+        cod_fee: totals.codFee,
+        coupon_code: state.appliedCoupon ? state.appliedCoupon.code : null,
+        discount_amount: totals.discountAmount,
+        payment_method: method,
+        payment_status: paymentStatus,
+        utr_number: utrNumber,
         prescriptions: rxEntries,
       }),
-      total_amount: totals.grandTotal,
+      total_amount: totals.payableTotal,
       status: "Pending",
       delivery_type: deliveryType,
       address_line: deliveryType === "Home Delivery" ? addressLine : null,
       landmark: deliveryType === "Home Delivery" ? landmark || null : null,
       city: deliveryType === "Home Delivery" ? city : null,
       pincode: deliveryType === "Home Delivery" ? pincode : null,
+      payment_method: method,
+      payment_status: paymentStatus,
+      utr_number: utrNumber,
+      cod_fee: totals.codFee,
+      coupon_code: state.appliedCoupon ? state.appliedCoupon.code : null,
+      discount_amount: totals.discountAmount,
     };
-    const createdOrder = await apiFetch("/api/orders", { method: "POST", body: JSON.stringify(payload) });
+
+    const createdOrder = await apiFetch("/api/orders", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+
     state.cart = [];
+    state.appliedCoupon = null;
+    if ($("pay-utr-input")) $("pay-utr-input").value = "";
+    if ($("pay-coupon-input")) $("pay-coupon-input").value = "";
+    if ($("pay-coupon-feedback")) $("pay-coupon-feedback").className = "hidden";
     saveCart();
     renderCart();
     $("order-checkout-form").reset();
     $("order-city").value = "Ahilyanagar";
     setOrderDeliveryType("Store Pickup");
-    closeCartDrawer();
-    showToast(`Order #ORD-${createdOrder.id} placed! Preparing PDF bill...`, "success");
+    closePaymentsModal();
+    showToast(`Order #ORD-${createdOrder.id} placed via ${method}!`, "success");
+
     if (isOwnerLoggedIn()) {
       await loadOrders();
     }
-    // Immediately open Order Confirmed / PDF Preview and try auto-sending via Cloud API (no unexpected popup if unconfigured)
     openOrderBillModal(createdOrder, { isNewOrder: true });
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     await sendOrderPdfToWhatsApp(createdOrder.id, $("order-bill-wa-btn"), { isAuto: true });
   } catch (err) {
     showToast(`Order failed: ${err.message}`, "error");
   } finally {
-    btn.disabled = false;
+    if (btn) btn.disabled = false;
   }
 }
 
@@ -2043,9 +2359,17 @@ function buildOrderWhatsAppSummary(order) {
     lines.push("—");
   }
 
+  const payMethod = order.payment_method || "COD";
+  const payStatus = order.payment_status || "pending";
   lines.push(
     "",
     `*Lens Type:* ${order.lens_type || "Frame Only"}`,
+    `*Payment:* ${payMethod} (${payStatus.replace(/_/g, " ")})`,
+    ...(order.utr_number ? [`*UTR Ref:* ${order.utr_number}`] : []),
+    ...(Number(order.cod_fee || 0) > 0 ? [`*COD Fee:* ${formatINR(order.cod_fee)}`] : []),
+    ...(Number(order.discount_amount || 0) > 0
+      ? [`*Promo Discount${order.coupon_code ? ` (${order.coupon_code})` : ""}:* −${formatINR(order.discount_amount)}`]
+      : []),
     `*Grand Total:* ${formatINR(order.total_amount)}`,
     `*Status:* ${statusLabel}`
   );
@@ -2747,17 +3071,22 @@ function renderOrders() {
       }
       const deliveryType = o.delivery_type || "Store Pickup";
       const fullAddr = formatOrderAddress(o);
+      const payMethod = o.payment_method || "COD";
+      const payStatus = (o.payment_status || "pending").replace(/_/g, " ");
       const deliveryBadge =
         deliveryType === "Home Delivery"
-          ? `<span class="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-400/30">Home Delivery</span>`
-          : `<span class="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-500/12 text-secondary border glass-divider">Store Pickup</span>`;
+          ? `<span class="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#E6B86A]/15 text-[#E6B86A] border border-[#E6B86A]/30">Home Delivery</span>`
+          : `<span class="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#26211B]/80 text-secondary border glass-divider">Store Pickup</span>`;
+      const payBadge = `<span class="inline-block mt-1 ml-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#120F0C] text-[#F5F0E6] border border-[#3A3228]">${escapeHtml(payMethod)}</span>`;
       return `
         <tr>
           <td class="font-mono font-semibold">#ORD-${o.id}</td>
           <td>
             <div class="font-medium">${escapeHtml(o.customer_name)}</div>
             <div class="text-xs text-muted tabular-nums">${escapeHtml(o.phone)}</div>
-            ${deliveryBadge}
+            <div class="flex flex-wrap items-center">${deliveryBadge}${payBadge}</div>
+            ${o.utr_number ? `<div class="text-[10px] font-mono text-[#E6B86A] mt-0.5">UTR: ${escapeHtml(o.utr_number)}</div>` : ""}
+            <div class="text-[10px] text-muted capitalize mt-0.5">Payment: ${escapeHtml(payStatus)}</div>
             ${fullAddr ? `<div class="text-[11px] text-secondary mt-1 max-w-[230px] leading-snug">${escapeHtml(fullAddr)}</div>` : ""}
           </td>
           <td class="text-xs">${escapeHtml(o.lens_type || "Frame Only")}</td>
@@ -3012,6 +3341,14 @@ function openOrderBillModal(order, { isNewOrder = false } = {}) {
         <div style="font-size:11px; color:#334155; margin-top:6px;">
           <strong>Lens Type:</strong> ${escapeHtml(order.lens_type || "Frame Only")}
         </div>
+        <div style="font-size:11px; color:#334155; margin-top:3px;">
+          <strong>Payment:</strong> ${escapeHtml(order.payment_method || meta.payment_method || "COD")} (${escapeHtml(String(order.payment_status || meta.payment_status || "pending").replace(/_/g, " "))})
+        </div>
+        ${
+          order.utr_number || meta.utr_number
+            ? `<div style="font-size:10.5px; color:#0f172a; font-family:monospace; margin-top:2px;">UTR: ${escapeHtml(order.utr_number || meta.utr_number)}</div>`
+            : ""
+        }
       </div>
     </div>
 
@@ -3050,6 +3387,16 @@ function openOrderBillModal(order, { isNewOrder = false } = {}) {
         ${
           gstPct != null && gstAmt != null
             ? `<tr><td style="color:#334155;">GST (${gstPct}%)</td><td style="text-align:right;">${formatINR(gstAmt)}</td></tr>`
+            : ""
+        }
+        ${
+          Number(order.cod_fee || meta.cod_fee || 0) > 0
+            ? `<tr><td style="color:#334155;">COD Handling Fee</td><td style="text-align:right;">${formatINR(order.cod_fee || meta.cod_fee)}</td></tr>`
+            : ""
+        }
+        ${
+          Number(order.discount_amount || meta.discount_amount || 0) > 0
+            ? `<tr><td style="color:#047857;">Promo Discount${order.coupon_code || meta.coupon_code ? ` (${escapeHtml(order.coupon_code || meta.coupon_code)})` : ""}</td><td style="text-align:right; color:#047857;">−${formatINR(order.discount_amount || meta.discount_amount)}</td></tr>`
             : ""
         }
         <tr class="a4-grand">
@@ -4083,6 +4430,8 @@ async function handleSettingsSubmit(e) {
     });
     if (state.storeInfo) {
       state.storeInfo.starting_price = state.settings.starting_price;
+      state.storeInfo.upi_id = state.settings.upi_id;
+      state.storeInfo.payee_name = state.settings.payee_name;
     }
     fillSettingsForm();
     showToast("Store settings saved!", "success");
@@ -4268,6 +4617,7 @@ function initEvents() {
       closeLensTypeModal();
       closePromoPosterModal();
       closePosterLightbox();
+      closePaymentsModal();
     }
   });
 }

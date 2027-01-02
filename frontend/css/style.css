@@ -1444,6 +1444,156 @@ p {
 }
 
 /* --------------------------------------------------------------------------
+   Step 3 of 3 — Payments Accordion Checkout
+   -------------------------------------------------------------------------- */
+.pay-summary-bar {
+  background: rgba(230, 184, 106, 0.08);
+  border: 1px solid rgba(230, 184, 106, 0.28);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.pay-summary-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  background: transparent;
+  border: none;
+  color: var(--text-primary);
+  cursor: pointer;
+  text-align: left;
+}
+
+.pay-accordion-item {
+  border-radius: 14px;
+  background: #14110e;
+  border: 1px solid #26211b;
+  overflow: hidden;
+  transition: border-color 0.22s ease, background-color 0.22s ease;
+}
+
+.pay-accordion-item.open {
+  border-color: rgba(230, 184, 106, 0.48);
+  background: #191511;
+}
+
+.pay-accordion-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.95rem 1rem;
+  background: transparent;
+  border: none;
+  color: var(--text-primary);
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.18s ease;
+}
+
+.pay-accordion-header:hover {
+  background: rgba(230, 184, 106, 0.04);
+}
+
+.pay-accordion-body {
+  display: none;
+  padding: 0 1rem 1rem;
+  border-top: 1px solid rgba(255, 248, 232, 0.06);
+}
+
+.pay-accordion-item.open .pay-accordion-body {
+  display: block;
+  padding-top: 0.9rem;
+}
+
+.pay-chevron {
+  transition: transform 0.22s ease;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.pay-accordion-item.open .pay-chevron,
+.pay-summary-bar.open .pay-chevron {
+  transform: rotate(180deg);
+  color: var(--gold);
+}
+
+.pay-radio-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  border: 1.5px solid #4a4135;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: border-color 0.2s ease;
+}
+
+.pay-accordion-item.open .pay-radio-dot {
+  border-color: var(--gold);
+}
+
+.pay-accordion-item.open .pay-radio-dot::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--gold);
+}
+
+.pay-method-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgba(230, 184, 106, 0.1);
+  border: 1px solid rgba(230, 184, 106, 0.22);
+  color: var(--gold);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pay-qr-frame {
+  width: 148px;
+  height: 148px;
+  padding: 8px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid rgba(230, 184, 106, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin: 0 auto;
+}
+
+.pay-qr-frame img,
+.pay-qr-frame canvas {
+  width: 132px !important;
+  height: 132px !important;
+  display: block;
+}
+
+.pay-card-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.55rem;
+  border-radius: 6px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  background: #1d1915;
+  border: 1px solid #2e2820;
+  color: #a8a095;
+}
+
+/* --------------------------------------------------------------------------
    Drawer, Modal & Toast
    -------------------------------------------------------------------------- */
 .overlay-backdrop {

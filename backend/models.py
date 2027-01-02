@@ -145,6 +145,12 @@ class Order(Base):
     landmark = Column(String(200), nullable=True)
     city = Column(String(100), nullable=True)
     pincode = Column(String(10), nullable=True)
+    payment_method = Column(String(40), nullable=False, default="COD")
+    payment_status = Column(String(40), nullable=False, default="pending")
+    utr_number = Column(String(80), nullable=True)
+    cod_fee = Column(Float, nullable=False, default=0.0)
+    coupon_code = Column(String(50), nullable=True)
+    discount_amount = Column(Float, nullable=False, default=0.0)
     created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
 
 

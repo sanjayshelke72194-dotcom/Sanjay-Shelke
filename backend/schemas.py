@@ -207,6 +207,17 @@ class OrderCreate(BaseModel):
     landmark: Optional[str] = Field(default=None, max_length=200)
     city: Optional[str] = Field(default=None, max_length=100)
     pincode: Optional[str] = Field(default=None, max_length=10)
+    payment_method: str = Field(default="COD", max_length=40)
+    payment_status: str = Field(default="pending", max_length=40)
+    utr_number: Optional[str] = Field(default=None, max_length=80)
+    cod_fee: float = Field(default=0.0, ge=0)
+    coupon_code: Optional[str] = Field(default=None, max_length=50)
+    discount_amount: float = Field(default=0.0, ge=0)
+
+
+class OrderCouponValidateRequest(BaseModel):
+    code: str = Field(..., min_length=1, max_length=50)
+    subtotal: float = Field(..., ge=0)
 
 
 class OrderUpdate(BaseModel):
@@ -219,6 +230,9 @@ class OrderUpdate(BaseModel):
     landmark: Optional[str] = Field(default=None, max_length=200)
     city: Optional[str] = Field(default=None, max_length=100)
     pincode: Optional[str] = Field(default=None, max_length=10)
+    payment_method: Optional[str] = Field(default=None, max_length=40)
+    payment_status: Optional[str] = Field(default=None, max_length=40)
+    utr_number: Optional[str] = Field(default=None, max_length=80)
 
 
 class OrderStatusUpdate(BaseModel):
@@ -239,6 +253,12 @@ class OrderOut(BaseModel):
     landmark: Optional[str] = None
     city: Optional[str] = None
     pincode: Optional[str] = None
+    payment_method: str = "COD"
+    payment_status: str = "pending"
+    utr_number: Optional[str] = None
+    cod_fee: float = 0.0
+    coupon_code: Optional[str] = None
+    discount_amount: float = 0.0
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
