@@ -35,7 +35,7 @@
   </script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.2/html2pdf.bundle.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <link rel="stylesheet" href="css/style.css?v=20270102b" />
+  <link rel="stylesheet" href="css/style.css?v=20270102c" />
 </head>
 <body class="antialiased">
   <!-- Ambient Gradient Mesh Background -->
@@ -980,22 +980,11 @@
       <div id="cart-items-list" class="p-5 space-y-3"></div>
 
       <form id="order-checkout-form" class="p-5 border-t glass-divider space-y-3 mt-auto">
-        <!-- GST 12% / 18% Toggle & Breakdown -->
+        <!-- Cart Totals (No extra GST added) -->
         <div class="glass-subtle p-3.5 space-y-2 text-xs">
           <div class="flex justify-between items-center text-sm">
             <span class="text-secondary">Subtotal</span>
             <span id="cart-subtotal" class="font-semibold tabular-nums">₹0.00</span>
-          </div>
-          <div class="flex justify-between items-center">
-            <span class="text-secondary font-medium">GST Rate</span>
-            <div class="inline-flex items-center p-0.5 rounded-full glass-subtle gap-0.5" role="group" aria-label="GST Rate">
-              <button type="button" class="gst-toggle-btn active" data-cart-gst="12">12%</button>
-              <button type="button" class="gst-toggle-btn" data-cart-gst="18">18%</button>
-            </div>
-          </div>
-          <div class="flex justify-between items-center text-muted">
-            <span>GST (<span id="cart-gst-rate">12</span>%)</span>
-            <span id="cart-gst-amount" class="tabular-nums">₹0.00</span>
           </div>
           <div class="flex justify-between items-center pt-2 border-t glass-divider">
             <span class="text-sm font-semibold">Grand Total</span>
@@ -1735,10 +1724,6 @@
               <span>Lens Charges</span>
               <span id="pay-bd-lenses" class="tabular-nums text-[#F5F0E6]">₹0.00</span>
             </div>
-            <div class="flex justify-between text-[#A8A095]">
-              <span>GST (<span id="pay-bd-gst-rate">12</span>%)</span>
-              <span id="pay-bd-gst" class="tabular-nums text-[#F5F0E6]">₹0.00</span>
-            </div>
             <div id="pay-bd-cod-row" class="hidden flex justify-between text-[#A8A095]">
               <span>COD Handling Fee</span>
               <span id="pay-bd-cod" class="tabular-nums text-[#F5F0E6]">₹0.00</span>
@@ -1947,6 +1932,6 @@
   <!-- Toast Container -->
   <div id="toast-container" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none no-print"></div>
 
-  <script src="js/app.js?v=20270102b"></script>
+  <script src="js/app.js?v=20270102c"></script>
 </body>
 </html>

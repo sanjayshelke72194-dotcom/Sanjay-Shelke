@@ -61,7 +61,7 @@ const state = {
   authToken: localStorage.getItem("lenscare_auth_token") || "",
   authUser: localStorage.getItem("lenscare_auth_user") || "",
   cart: JSON.parse(localStorage.getItem("lenscare_cart") || "[]"),
-  cartGstRate: Number(localStorage.getItem("lenscare_cart_gst")) === 18 ? 18 : 12,
+  cartGstRate: 0,
   selectedPaymentMethod: "UPI",
   appliedCoupon: null,
   payBreakdownOpen: false,
@@ -1235,9 +1235,9 @@ function getCartTotals(paymentMethod = null) {
     0
   );
   const subtotal = state.cart.reduce((sum, i) => sum + Number(i.price || 0) * Number(i.qty || 0), 0);
-  const gstRate = state.cartGstRate;
-  const gstAmount = Math.round(subtotal * gstRate) / 100;
-  const grandTotal = Math.round((subtotal + gstAmount) * 100) / 100;
+  const gstRate = 0;
+  const gstAmount = 0;
+  const grandTotal = Math.round(subtotal * 100) / 100;
 
   const activeMethod = paymentMethod || state.selectedPaymentMethod || "UPI";
   const codFee = activeMethod === "COD" ? Math.max(0, Number(state.codHandlingFee || 0)) : 0;
@@ -1259,20 +1259,9 @@ function getCartTotals(paymentMethod = null) {
   };
 }
 
-function setCartGstRate(rate) {
-  state.cartGstRate = rate === 18 ? 18 : 12;
-  localStorage.setItem("lenscare_cart_gst", String(state.cartGstRate));
-  document.querySelectorAll(".gst-toggle-btn[data-cart-gst]").forEach((btn) => {
-    btn.classList.toggle("active", Number(btn.dataset.cartGst) === state.cartGstRate);
-  });
-  renderCartTotals();
-}
-
 function renderCartTotals() {
-  const { subtotal, gstRate, gstAmount, grandTotal } = getCartTotals();
+  const { subtotal, grandTotal } = getCartTotals();
   $("cart-subtotal").textContent = formatINR(subtotal);
-  $("cart-gst-rate").textContent = gstRate;
-  $("cart-gst-amount").textContent = formatINR(gstAmount);
   $("cart-total").textContent = formatINR(grandTotal);
 }
 
@@ -1302,9 +1291,6 @@ function removeCartItem(index) {
 
 function renderCart() {
   const list = $("cart-items-list");
-  document.querySelectorAll(".gst-toggle-btn[data-cart-gst]").forEach((btn) => {
-    btn.classList.toggle("active", Number(btn.dataset.cartGst) === state.cartGstRate);
-  });
 
   if (!state.cart.length) {
     list.innerHTML = `<div class="text-center text-sm text-muted py-12">Your cart is empty. Select a frame from the Storefront to choose lenses &amp; add to cart.</div>`;
@@ -1497,8 +1483,6 @@ function renderPaymentCheckoutSummary() {
   if ($("pay-summary-grand")) $("pay-summary-grand").textContent = formattedPayable;
   if ($("pay-bd-frames")) $("pay-bd-frames").textContent = formatINR(totals.framesSubtotal);
   if ($("pay-bd-lenses")) $("pay-bd-lenses").textContent = formatINR(totals.lensCharges);
-  if ($("pay-bd-gst-rate")) $("pay-bd-gst-rate").textContent = totals.gstRate;
-  if ($("pay-bd-gst")) $("pay-bd-gst").textContent = formatINR(totals.gstAmount);
   if ($("pay-bd-payable")) $("pay-bd-payable").textContent = formattedPayable;
 
   const codFeeVal = Number(state.codHandlingFee || 0);
@@ -1758,7 +1742,7 @@ function handleWhatsAppOrder() {
   }
   const customerName = $("order-name").value.trim() || "Walk-in / Online Customer";
   const customerPhone = $("order-phone").value.trim() || "Not provided";
-  const { subtotal, gstRate, gstAmount, grandTotal } = getCartTotals();
+  const { subtotal, grandTotal } = getCartTotals();
   const deliveryType = state.orderDeliveryType;
 
   const lines = [
@@ -1795,7 +1779,6 @@ function handleWhatsAppOrder() {
   lines.push(
     "",
     `Subtotal: ${formatINR(subtotal)}`,
-    `GST (${gstRate}%): ${formatINR(gstAmount)}`,
     `*Grand Total: ${formatINR(grandTotal)}*`
   );
 
@@ -3385,7 +3368,7 @@ function openOrderBillModal(order, { isNewOrder = false } = {}) {
           <td style="text-align:right;">${formatINR(subtotalVal)}</td>
         </tr>
         ${
-          gstPct != null && gstAmt != null
+          gstPct != null && gstAmt != null && gstAmt > 0
             ? `<tr><td style="color:#334155;">GST (${gstPct}%)</td><td style="text-align:right;">${formatINR(gstAmt)}</td></tr>`
             : ""
         }
@@ -4470,9 +4453,6 @@ function initEvents() {
   $("cart-toggle-btn").addEventListener("click", openCartDrawer);
   $("order-checkout-form").addEventListener("submit", handleOrderSubmit);
   $("order-whatsapp-btn").addEventListener("click", handleWhatsAppOrder);
-  document.querySelectorAll(".gst-toggle-btn[data-cart-gst]").forEach((btn) => {
-    btn.addEventListener("click", () => setCartGstRate(Number(btn.dataset.cartGst)));
-  });
   document.querySelectorAll("[data-delivery-type]").forEach((btn) => {
     btn.addEventListener("click", () => setOrderDeliveryType(btn.dataset.deliveryType));
   });
