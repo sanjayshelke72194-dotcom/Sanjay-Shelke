@@ -38,7 +38,7 @@ const state = {
   apiBase: getInitialApiBase(),
   orderDeliveryType: "Store Pickup",
   activeTab: "storefront",
-  theme: localStorage.getItem("lenscare_theme") || "light",
+  theme: localStorage.getItem("lenscare_theme_v2") || "dark",
   products: [],
   productsLoading: false,
   productsLoadMessage: "Waking up server & loading products...",
@@ -153,7 +153,7 @@ function showToast(message, type = "info") {
   const styles = {
     success: "border-emerald-400/50 text-emerald-700 dark:text-emerald-200",
     error: "border-rose-400/50 text-rose-700 dark:text-rose-200",
-    info: "border-cyan-400/50 text-sky-800 dark:text-cyan-100",
+    info: "border-[#E6B86A]/45 text-[#F5F0E6]",
   };
   const el = document.createElement("div");
   el.className = `toast-item pointer-events-auto glass-card-strong !rounded-2xl px-4 py-3 text-sm font-medium border ${
@@ -338,15 +338,17 @@ async function handleLoginSubmit(e) {
 // Theme (Light / Dark)
 // ---------------------------------------------------------------------------
 function applyTheme(theme) {
-  state.theme = theme === "dark" ? "dark" : "light";
-  document.documentElement.classList.toggle("dark", state.theme === "dark");
-  localStorage.setItem("lenscare_theme", state.theme);
-  $("icon-moon").classList.toggle("hidden", state.theme === "dark");
-  $("icon-sun").classList.toggle("hidden", state.theme !== "dark");
+  state.theme = "dark";
+  document.documentElement.classList.add("dark");
+  localStorage.setItem("lenscare_theme_v2", "dark");
+  const moon = $("icon-moon");
+  const sun = $("icon-sun");
+  if (moon) moon.classList.add("hidden");
+  if (sun) sun.classList.remove("hidden");
 }
 
 function toggleTheme() {
-  applyTheme(state.theme === "dark" ? "light" : "dark");
+  applyTheme("dark");
 }
 
 // ---------------------------------------------------------------------------
@@ -480,24 +482,24 @@ function renderStorefrontSkeletons(message = "Waking up server & loading product
   const grid = $("storefront-grid");
   if (!grid) return;
   const statusBanner = `
-    <div class="sm:col-span-2 lg:col-span-3 glass-card px-4 py-3 flex items-center justify-center gap-3 text-sm font-medium text-sky-700 dark:text-cyan-300">
-      <span class="btn-spinner !border-sky-400/35 !border-t-sky-500 dark:!border-t-cyan-300" aria-hidden="true"></span>
+    <div class="sm:col-span-2 lg:col-span-3 glass-card px-4 py-3 flex items-center justify-center gap-3 text-sm font-medium text-[#E6B86A]">
+      <span class="btn-spinner" aria-hidden="true"></span>
       <span>${escapeHtml(message)}</span>
     </div>`;
   const cards = Array.from({ length: 6 })
     .map(
       () => `
-      <div class="glass-card overflow-hidden p-0">
-        <div class="skeleton-block aspect-[3/2] !rounded-none"></div>
+      <div class="product-card-luxury">
+        <div class="skeleton-block aspect-[4/3] !rounded-none"></div>
         <div class="p-5 space-y-3">
           <div class="flex gap-2">
             <div class="skeleton-block h-5 w-20 !rounded-full"></div>
             <div class="skeleton-block h-5 w-16 !rounded-full"></div>
           </div>
-          <div class="skeleton-block h-5 w-3/4"></div>
-          <div class="pt-3 border-t glass-divider flex items-center justify-between">
+          <div class="skeleton-block h-6 w-3/4"></div>
+          <div class="pt-3 border-t border-[#26211B] flex items-center justify-between">
             <div class="skeleton-block h-7 w-20"></div>
-            <div class="skeleton-block h-9 w-24 !rounded-xl"></div>
+            <div class="skeleton-block h-9 w-24 !rounded-full"></div>
           </div>
         </div>
       </div>`
@@ -720,9 +722,9 @@ function renderStorefront() {
           : "";
 
       return `
-        <article class="glass-card glass-card-hover overflow-hidden flex flex-col">
+        <article class="product-card-luxury">
           <div
-            class="card-image-wrap relative aspect-[3/2] overflow-hidden bg-slate-200/40 dark:bg-slate-900/40 cursor-pointer"
+            class="card-image-wrap relative aspect-[4/3] overflow-hidden bg-[#120F0C] cursor-pointer"
             onclick="openLensModal(${p.id})"
           >
             <img
@@ -730,7 +732,7 @@ function renderStorefront() {
               src="${escapeHtml(img)}"
               alt="${escapeHtml(p.name)}"
               loading="lazy"
-              class="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
+              class="w-full h-full object-cover transition-transform duration-700 hover:scale-105"
             />
             ${arrowsHtml}
             ${dotsHtml}
@@ -739,33 +741,31 @@ function renderStorefront() {
             </span>
           </div>
           <div class="p-5 flex-1 flex flex-col justify-between gap-4">
-            <div class="space-y-1.5">
-              <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
-                <span class="px-2.5 py-0.5 rounded-full bg-sky-500/12 text-sky-700 dark:text-cyan-300 border border-sky-400/25">
+            <div class="space-y-2">
+              <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold tracking-[0.12em] uppercase">
+                <span class="text-[#E6B86A]">
                   ${escapeHtml(p.category)}
                 </span>
                 ${
                   p.shape
-                    ? `<span class="px-2.5 py-0.5 rounded-full glass-subtle text-secondary">${escapeHtml(
-                        p.shape
-                      )}</span>`
+                    ? `<span class="text-[#7F776C]">· ${escapeHtml(p.shape)}</span>`
                     : ""
                 }
               </div>
-              <h3 class="font-display font-bold text-base leading-snug">${escapeHtml(p.name)}</h3>
+              <h3 class="font-serif text-[1.38rem] font-medium leading-tight text-[#F5F0E6] cursor-pointer hover:text-[#E6B86A] transition-colors" onclick="openLensModal(${p.id})">${escapeHtml(p.name)}</h3>
               ${
                 Number(p.review_count || 0) > 0 && p.average_rating != null
-                  ? `<div class="card-rating-pill"><span>★</span><span>${Number(p.average_rating).toFixed(1)}</span><span class="text-muted font-medium">(${p.review_count})</span></div>`
+                  ? `<div class="card-rating-pill"><span>★</span><span>${Number(p.average_rating).toFixed(1)}</span><span class="text-[#7F776C] font-medium">(${p.review_count})</span></div>`
                   : ""
               }
             </div>
-            <div class="flex items-center justify-between gap-3 pt-2 border-t glass-divider">
-              <div class="font-display font-extrabold text-xl tabular-nums">${formatINRShort(
+            <div class="flex items-center justify-between gap-3 pt-3 border-t border-[#26211B]">
+              <div class="font-sans font-semibold text-lg tabular-nums text-[#F5F0E6]">${formatINRShort(
                 p.price
               )}</div>
               <button
                 type="button"
-                class="btn-primary !py-2 !px-4 !text-xs"
+                class="btn-gold-pill !py-2 !px-4 !text-xs"
                 ${outOfStock ? "disabled" : ""}
                 onclick="openLensModal(${p.id})"
               >
@@ -784,6 +784,32 @@ function renderStorefront() {
 function scrollToCatalog() {
   const el = $("storefront-catalog");
   if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function scrollToSection(sectionId) {
+  const el = $(sectionId);
+  if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function focusStorefrontSearch() {
+  switchTab("storefront");
+  scrollToCatalog();
+  setTimeout(() => {
+    const input = $("storefront-search");
+    if (input) input.focus();
+  }, 350);
+}
+
+function resetStorefrontFilters() {
+  state.storeCategory = "All";
+  state.storeSearch = "";
+  const input = $("storefront-search");
+  if (input) input.value = "";
+  document.querySelectorAll("#storefront-categories .filter-pill").forEach((pill) => {
+    pill.classList.toggle("active", pill.dataset.category === "All");
+  });
+  renderStorefront();
+  scrollToCatalog();
 }
 
 function getWhatsAppBaseUrl(message) {
@@ -852,7 +878,7 @@ function renderLensOptions() {
         >
           <div class="flex items-center justify-between gap-2 w-full">
             <span class="font-semibold text-sm">${escapeHtml(opt.name)}</span>
-            <span class="text-xs font-bold tabular-nums text-sky-600 dark:text-cyan-300">
+            <span class="text-xs font-bold tabular-nums text-[#E6B86A]">
               ${price > 0 ? `+${formatINRShort(price)}` : "Included"}
             </span>
           </div>
@@ -997,7 +1023,7 @@ function setReviewRating(rating) {
 
 function renderStarsString(rating) {
   const r = Math.min(5, Math.max(0, Math.round(Number(rating) || 0)));
-  return `<span class="text-amber-500">${"★".repeat(r)}</span><span class="text-slate-300 dark:text-slate-600">${"★".repeat(5 - r)}</span>`;
+  return `<span class="text-[#E6B86A]">${"★".repeat(r)}</span><span class="text-[#3A3228]">${"★".repeat(5 - r)}</span>`;
 }
 
 async function loadProductReviews(productId) {
@@ -1267,7 +1293,7 @@ function renderCart() {
             <div class="min-w-0">
               <div class="font-semibold text-sm leading-snug">${escapeHtml(i.name)}</div>
               <div class="flex flex-wrap items-center gap-1.5 mt-1">
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-500/12 text-sky-700 dark:text-cyan-300 border border-sky-400/25">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#E6B86A]/15 text-[#E6B86A] border border-[#E6B86A]/30">
                   ${escapeHtml(lensLabel)}${i.lens_price ? ` (+${formatINRShort(i.lens_price)})` : ""}
                 </span>
               </div>
@@ -2179,7 +2205,7 @@ function renderBills() {
     .map(
       (b) => `
       <tr>
-        <td class="font-mono font-semibold text-sky-600 dark:text-cyan-300 whitespace-nowrap">${escapeHtml(
+        <td class="font-mono font-semibold text-[#E6B86A] whitespace-nowrap">${escapeHtml(
           b.invoice_no
         )}</td>
         <td>
@@ -3230,7 +3256,7 @@ function renderTrackResults(orders, queryText) {
         <div class="glass-subtle p-4 space-y-3">
           <div class="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <div class="font-mono font-bold text-sm text-sky-600 dark:text-cyan-300">#ORD-${o.id}</div>
+              <div class="font-mono font-bold text-sm text-[#E6B86A]">#ORD-${o.id}</div>
               <div class="text-xs text-secondary">${escapeHtml(o.customer_name)}${dateStr ? ` • ${escapeHtml(dateStr)}` : ""}</div>
             </div>
             ${renderOrderStatusBadge(o.status)}
